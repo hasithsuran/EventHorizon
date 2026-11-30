@@ -9,6 +9,7 @@
 #include <cmath>
 
 #include <SceneView.h>
+#include <renderer/DustParticles.h>
 #include <renderer/Model.h>
 #include <renderer/ModelData.h>
 #include <renderer/Shaders.h>
@@ -68,8 +69,10 @@ void SceneRenderer::synchronize(QQuickFramebufferObject *item)
         m_terrainData          = view->terrainData();
         m_terrainUploadPending = true;
     }
-    m_yawDeg   = float(view->cameraYaw());
-    m_pitchDeg = float(view->cameraPitch());
+    m_dustEnabled = view->dustEnabled();
+    m_time        = view->sceneTime();
+    m_yawDeg      = float(view->cameraYaw());
+    m_pitchDeg    = float(view->cameraPitch());
 }
 
 void SceneRenderer::initializeGl()
@@ -81,6 +84,11 @@ void SceneRenderer::initializeGl()
         = buildProgram(m_modelProgram, Shaders::modelVertex(), Shaders::modelFragment(), "model");
     m_terrainProgramReady = buildProgram(m_terrainProgram, Shaders::terrainVertex(),
                                          Shaders::terrainFragment(), "terrain");
+    m_dustProgramReady
+        = buildProgram(m_dustProgram, Shaders::dustVertex(), Shaders::dustFragment(), "dust");
+
+    m_dust = std::make_unique<DustParticles>();
+    m_dust->create();
 }
 
 void SceneRenderer::uploadModel()
@@ -147,6 +155,12 @@ void SceneRenderer::render()
     updateCamera(framebufferObject()->size());
     drawTerrain();
     drawModel();
+    drawDust();
+}
+
+Terrain::Placement SceneRenderer::terrainPlacement() const
+{
+    return {QVector2D(m_target.x(), m_target.z()), m_groundY, m_sceneRadius};
 }
 
 void SceneRenderer::drawTerrain()
@@ -158,8 +172,7 @@ void SceneRenderer::drawTerrain()
     m_terrainProgram.setUniformValue("uProjection", m_projection);
     m_terrainProgram.setUniformValue("uCameraPos", m_cameraPos);
     m_terrainProgram.setUniformValue("uFogColor", kClearColor);
-    m_terrain->draw(m_terrainProgram,
-                    {QVector2D(m_target.x(), m_target.z()), m_groundY, m_sceneRadius});
+    m_terrain->draw(m_terrainProgram, terrainPlacement());
     m_terrainProgram.release();
 }
 
@@ -177,6 +190,30 @@ void SceneRenderer::drawModel()
     m_modelProgram.setUniformValue("uBaseColorTex", 0);
     m_model->draw(m_modelProgram);
     m_modelProgram.release();
+}
+
+void SceneRenderer::drawDust()
+{
+    if (!m_dustEnabled || !m_dustProgramReady) return;
+
+    // Over all geometry: depth-tested so the rover and hills hide it, but not
+    // written, and premultiplied-alpha blended
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
+
+    m_dustProgram.bind();
+    m_dustProgram.setUniformValue("uView", m_view);
+    m_dustProgram.setUniformValue("uProjection", m_projection);
+    m_dustProgram.setUniformValue("uCameraPos", m_cameraPos);
+    m_dustProgram.setUniformValue("uTime", m_time);
+    m_terrain->bindTextures(m_dustProgram, terrainPlacement());
+    m_dust->draw();
+    m_terrain->releaseTextures();
+    m_dustProgram.release();
+
+    glDepthMask(GL_TRUE);
+    glDisable(GL_BLEND);
 }
 
 } // namespace EvH::SimFy::Rendering

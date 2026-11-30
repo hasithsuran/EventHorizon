@@ -13,12 +13,13 @@
 #include <QQuickFramebufferObject>
 #include <QVector3D>
 #include <memory>
+#include <renderer/Terrain.h>
 
 namespace EvH::SimFy::Rendering {
 
 class Model;
 struct ModelData;
-class Terrain;
+class DustParticles;
 struct TerrainData;
 
 /**
@@ -30,7 +31,7 @@ struct TerrainData;
  * picks up the item's loaded ModelData and camera angles; in render() it
  * uploads newly loaded model and terrain data, places the camera so the
  * model's bounding box fills the view, and draws the terrain under the model,
- * then the model. Until both are ready it just clears.
+ * then the model, then the dust haze. Until both are ready it just clears.
  *
  * Shading (Shaders) is Blinn-Phong with a key light, a fill light and
  * hemisphere ambient; lights are fixed in world space. Requires an OpenGL 3.3
@@ -49,15 +50,18 @@ protected:
     void                      render() override;
 
 private:
-    void initializeGl();
-    void uploadModel();
-    void drawTerrain();
-    void drawModel();
-    void updateCamera(const QSize &viewportSize);
+    void               initializeGl();
+    void               uploadModel();
+    void               drawTerrain();
+    void               drawModel();
+    void               drawDust();
+    Terrain::Placement terrainPlacement() const;
+    void               updateCamera(const QSize &viewportSize);
 
     bool                               m_glInitialized        = false;
     bool                               m_modelProgramReady    = false;
     bool                               m_terrainProgramReady  = false;
+    bool                               m_dustProgramReady     = false;
     bool                               m_uploadPending        = false;
     bool                               m_terrainUploadPending = false;
     std::shared_ptr<const ModelData>   m_modelData;   ///< last data seen in synchronize()
@@ -66,10 +70,16 @@ private:
     std::unique_ptr<Terrain>           m_terrain;
     QOpenGLShaderProgram               m_modelProgram;
     QOpenGLShaderProgram               m_terrainProgram;
+    QOpenGLShaderProgram               m_dustProgram;
+    std::unique_ptr<DustParticles>     m_dust;
 
     // Camera state (copied from SceneView in synchronize())
     float m_yawDeg   = 0.0F;
     float m_pitchDeg = 0.0F;
+
+    // Dust state (copied from SceneView in synchronize())
+    bool  m_dustEnabled = true;
+    float m_time        = 0.0F; ///< seconds
 
     // Derived from the loaded model's bounds
     QVector3D m_target;

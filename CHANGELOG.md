@@ -10,6 +10,10 @@ Design decisions behind these changes are recorded in [docs/adr](docs/adr/README
 
 ### Added
 
+- SimFy: drifting Mars dust haze — 4000 soft particles animated on the GPU,
+  following the terrain and the wind; `SceneView.dustEnabled` turns it off.
+  SimFy renders continuously while it is on. See
+  [ADR 0007](docs/adr/0007-simfy-dust-particles.md).
 - SimFy: procedural Mars terrain under the rover — dunes, hills, pebbles and
   boulders displaced from a generated height map in the vertex shader, with
   sand/rock shading, grain, wind ripples and an edge fade. Generated in the
