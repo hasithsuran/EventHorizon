@@ -1,0 +1,54 @@
+// Copyright (c) 2026 Don Hasitha Suran Mahawithana
+// SPDX-License-Identifier: MIT
+
+// SimFy window: the 3D scene fills the window.
+//
+// Drag with the left mouse button (or one finger) to orbit the camera around
+// the model: horizontal drag changes yaw, vertical drag changes pitch
+// (SceneView clamps it). There is no panning or zoom.
+
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Window
+// Explicit: Qt 6.4's implicit directory import does not expose the module's C++ types
+import EvH.SimFy
+
+Window {
+    id: root
+
+    required property url modelSource
+
+    width: 1280
+    height: 720
+    visible: true
+    title: "SimFy"
+    color: "#0d0f14" // matches the scene's clear color
+
+    SceneView {
+        id: scene
+
+        anchors.fill: parent
+        source: root.modelSource
+
+        DragHandler {
+            readonly property real degreesPerPixel: 0.4
+            property point lastPos
+
+            target: null // drives the camera, not the item's position
+            cursorShape: Qt.ClosedHandCursor
+
+            // Start from the press point so the drag threshold isn't lost
+            onActiveChanged: if (active) lastPos = centroid.pressPosition
+            onCentroidChanged: {
+                if (!active)
+                    return
+                const pos = centroid.position
+                // Drag right -> model turns right; drag down -> view from higher up
+                scene.cameraYaw -= (pos.x - lastPos.x) * degreesPerPixel
+                scene.cameraPitch += (pos.y - lastPos.y) * degreesPerPixel
+                lastPos = pos
+            }
+        }
+    }
+}

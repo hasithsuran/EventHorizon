@@ -4,20 +4,43 @@
 
 ## Overview
 
-SimFy is the xECU-pro 3D world simulator. It is a Qt Widgets application that
-hosts an OpenGL 3.3 core context and renders the vehicle model
-(`assets/space_rover.glb`) loaded with [Assimp](https://github.com/assimp/assimp).
+SimFy is the xECU-pro 3D world simulator. It is a Qt Quick (QML) application
+whose scene is drawn by a custom C++ item, `SceneView`, rendering the vehicle
+model (`assets/space_rover.glb`, loaded with [Assimp](https://github.com/assimp/assimp))
+with raw OpenGL 3.3 core. `main()` forces Qt Quick onto the OpenGL graphics API
+so the item can share the window's GL context.
 
-The camera starts framed on the model. Drag with the left mouse button to
-orbit around it: left/right rotates around the vertical axis, up/down tilts
-the view (limited to ±85°). There is no panning or zoom.
+The camera starts framed on the model. Drag with the left mouse button (or
+one finger) to orbit around it: left/right rotates around the vertical axis,
+up/down tilts the view (limited to ±85°). There is no panning or zoom.
 
 ## Components
 
-| Class | Role |
-|-------|------|
-| SceneView | `QOpenGLWidget` owning the shader program, mouse-driven orbit camera and lighting; draws the model |
+| Part | Role |
+|------|------|
+| `qml/Main.qml` | Window; hosts a `SceneView` and turns drags into camera angles with a `DragHandler` |
+| SceneView | `QQuickFramebufferObject` exposed to QML as `SceneView` (module `EvH.SimFy`); holds `source`, `cameraYaw`, `cameraPitch` on the GUI thread |
+| SceneRenderer | Render-thread half of SceneView: owns the shader program and model, frames the camera on the model's bounds, draws into a 4x MSAA FBO |
 | Model | Loads a model file through Assimp, bakes node transforms, uploads meshes/materials/textures to the GPU |
+
+## Threading
+
+Qt Quick may render on a dedicated thread, so GUI state and GL state are split:
+
+```
+ GUI thread                               render thread (GL context current)
+ ──────────                               ─────────────────────────────────
+ Main.qml DragHandler
+      │ cameraYaw / cameraPitch
+      ▼
+ SceneView ── update() ──▶ synchronize() ─▶ SceneRenderer  (copies source + angles)
+   (QML item)              (GUI blocked)       │
+                                               ▼
+                                           render()  ─▶ FBO ─▶ composited by Qt Quick
+```
+
+`SceneRenderer` loads the model lazily in the first `render()` after the
+source changes, since GL resources must be created with the context current.
 
 ## Rendering Pipeline
 
@@ -30,7 +53,7 @@ the view (limited to ±85°). There is no panning or zoom.
                  └──────────────────┘                                      │
                                                                            ▼
                  ┌──────────────────┐  view/projection, lights   ┌──────────────────┐
-                 │    SceneView     │ ─────────────────────────▶ │  GLSL 330 shader │
+                 │  SceneRenderer   │ ─────────────────────────▶ │  GLSL 330 shader │
                  └──────────────────┘                            └──────────────────┘
 ```
 
@@ -42,7 +65,9 @@ the view (limited to ±85°). There is no panning or zoom.
 ## Runtime Assets
 
 The `.glb` file is too large to embed through Qt's resource compiler, so the
-build copies `assets/` next to the `SimFy` executable and the app loads it from there.
+build copies `assets/` next to the `SimFy` executable; `main()` passes its
+path to `Main.qml` as the `modelSource` property. `SceneView.source` must be a
+local file for the same reason (Assimp cannot read from Qt resources).
 
 ## See Also
 
