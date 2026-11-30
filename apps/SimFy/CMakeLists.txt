@@ -1,29 +1,52 @@
 project(SimFy VERSION 1.0.0)
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets OpenGL OpenGLWidgets)
+# Qt 6.4 is the oldest supported version (Debian 12 dev container)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Concurrent OpenGL Qml Quick)
 find_package(assimp REQUIRED)
 
 set(CMAKE_AUTOMOC ON)
 
-file(GLOB_RECURSE HEADERS include/*.h include/*.hpp)
-file(GLOB_RECURSE SOURCES src/*.cpp)
+# Lay the QML module out by URI (EvH/SimFy) in the build dir so qmllint/qmlls
+# can resolve it.
+set(QT_QML_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/qml)
 
-add_executable(${PROJECT_NAME}
-    ${SOURCES}
-    ${HEADERS}
+qt_add_executable(${PROJECT_NAME}
+    src/main.cpp
+)
+
+# EvH.SimFy: SceneView item (C++, OpenGL renderer) + the scene window
+set_source_files_properties(qml/Main.qml PROPERTIES QT_RESOURCE_ALIAS Main.qml)
+
+qt_add_qml_module(${PROJECT_NAME}
+    URI EvH.SimFy
+    VERSION 1.0
+    # Explicit so the resource path is identical on Qt 6.4 and 6.5+ (QTP0001)
+    RESOURCE_PREFIX /qt/qml
+    QML_FILES
+        qml/Main.qml
+    SOURCES
+        include/SceneView.h                 src/SceneView.cpp
+        include/renderer/SceneRenderer.h    src/renderer/SceneRenderer.cpp
+        include/renderer/Model.h            src/renderer/Model.cpp
+        include/renderer/ModelData.h        src/renderer/ModelData.cpp
+        include/renderer/Material.h
+        include/renderer/Mesh.h
+    # Tooling only (qmllint, qmlcachegen); runtime resolution is via import paths
+    DEPENDENCIES
+        QtQuick
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
-    ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
 target_link_libraries(${PROJECT_NAME} PRIVATE
     Qt6::Core
     Qt6::Gui
-    Qt6::Widgets
+    Qt6::Concurrent
     Qt6::OpenGL
-    Qt6::OpenGLWidgets
+    Qt6::Qml
+    Qt6::Quick
     assimp::assimp
 )
 

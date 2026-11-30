@@ -1,0 +1,18 @@
+# Architecture Decision Records
+
+Significant design decisions for xECU-pro, one file per decision, in the
+format described in [ADR 0001](0001-record-architecture-decisions.md).
+Records are not rewritten once accepted: a changed decision gets a new record
+that supersedes the old one.
+
+| ADR | Title | Status |
+|-----|-------|--------|
+| [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
+| [0002](0002-qml-for-compositor-hosted-apps.md) | Qt Quick (QML) for the apps hosted by the compositor | Accepted |
+| [0003](0003-simfy-opengl-renderer-in-qt-quick.md) | Keep SimFy's OpenGL renderer inside Qt Quick | Accepted |
+| [0004](0004-simfy-background-model-loading.md) | Load SimFy models in the background | Accepted |
+| [0005](0005-simfy-gpu-compressed-textures.md) | GPU-compressed (BC7) textures for SimFy | Proposed, deferred |
+
+To add a record, copy the newest one, take the next number, add a row
+here, and add a `\subpage` line to [nav.dox](nav.dox) so the record is
+nested under this page in the generated Doxygen docs. User-visible effects also go into [CHANGELOG.md](../../CHANGELOG.md).

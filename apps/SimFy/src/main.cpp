@@ -5,23 +5,33 @@
  * @file main.cpp
  * @brief SimFy application entry point.
  *
- * Requests an OpenGL 3.3 core context and opens the 3D scene view.
+ * Forces Qt Quick onto an OpenGL 3.3 core context and loads the QML scene window.
  */
 
-#include "SceneView.h"
-#include <QApplication>
+#include <QCoreApplication>
+#include <QGuiApplication>
+#include <QQmlApplicationEngine>
+#include <QQuickWindow>
+#include <QSGRendererInterface>
 #include <QSurfaceFormat>
+#include <QUrl>
+#include <cstdlib>
 
 /**
  * @brief Application entry point.
  *
- * Sets the default OpenGL surface format (must happen before QApplication),
- * then shows a SceneView rendering @c assets/space_rover.glb located next to
- * the executable.
+ * SceneView renders with raw OpenGL, so Qt Quick must use the OpenGL graphics
+ * API (not Vulkan/Metal/D3D) with a context that supports GLSL 330. Both are
+ * set before the application object exists. The window then renders
+ * @c assets/space_rover.glb located next to the executable.
+ *
+ * @note Do not set an organization domain or desktop file name: Qt derives the
+ *       Wayland app_id from them, and the compositor tiles this window by the
+ *       app_id "SimFy" (the executable name).
  *
  * @param argc  Argument count passed from the OS.
  * @param argv  Argument vector passed from the OS.
- * @return      Exit code returned by QApplication::exec().
+ * @return      Exit code returned by QGuiApplication::exec().
  */
 int main(int argc, char *argv[])
 {
@@ -30,12 +40,22 @@ int main(int argc, char *argv[])
     format.setVersion(3, 3);
     format.setProfile(QSurfaceFormat::CoreProfile);
     format.setDepthBufferSize(24);
-    format.setSamples(4);
+    format.setStencilBufferSize(8);
     QSurfaceFormat::setDefaultFormat(format);
+    QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
 
-    QApplication app(argc, argv);
+    QGuiApplication app(argc, argv);
 
-    EvH::SimFy::SceneView view(QApplication::applicationDirPath() + "/assets/space_rover.glb");
-    view.show();
+    QQmlApplicationEngine engine;
+    // Default import path for qt_add_qml_module resources from Qt 6.5; added for Qt 6.4
+    engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+    engine.setInitialProperties({
+        {QStringLiteral("modelSource"),
+         QUrl::fromLocalFile(QCoreApplication::applicationDirPath()
+                             + QStringLiteral("/assets/space_rover.glb"))},
+    });
+    engine.load(QUrl(QStringLiteral("qrc:/qt/qml/EvH/SimFy/Main.qml")));
+    if (engine.rootObjects().isEmpty()) return EXIT_FAILURE;
+
     return app.exec();
 }

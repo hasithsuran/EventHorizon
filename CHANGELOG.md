@@ -1,0 +1,62 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+Design decisions behind these changes are recorded in [docs/adr](docs/adr/README.md).
+
+## [Unreleased]
+
+### Added
+
+- SimFy: `SceneView` exposes `status` (`Null`, `Loading`, `Ready`, `Error`) and
+  `errorString`; the window shows "Loading model…" or the load error instead of
+  an empty scene.
+- master-control-module: QML module `EvH.MasterControl.UI` with the
+  `FlipSwitch`, `ImageToggleSwitch` and `LedIndicator` controls.
+- master-control-module: `--can-interface <name>` command-line option
+  (default `vcan0`).
+- Wayland compositor (`compositor`) that hosts master-control-module and SimFy
+  side by side in one window, tiled by Wayland app_id.
+- SimFy: 3D viewer for the rover model (`assets/space_rover.glb`, loaded with
+  Assimp) with a drag-to-orbit camera.
+- Per-component Doxygen documentation (`docs` target) and clang-format targets
+  (`format`, `format-check`).
+- master-control-module: virtual register map and SocketCAN message handling.
+
+### Changed
+
+- SimFy loads the model on a worker thread instead of inside the first rendered
+  frame: the window appears immediately and the model is on screen after
+  ~330 ms instead of ~450 ms (warm launch under the compositor, dev container).
+  Textures are decoded in parallel and already converted for upload; identical
+  embedded images are decoded and uploaded once (~11 MB less GPU memory for the
+  rover). See [ADR 0004](docs/adr/0004-simfy-background-model-loading.md).
+- SimFy is now a Qt Quick (QML) application (module `EvH.SimFy`). The OpenGL
+  renderer is unchanged and hosted in a `QQuickFramebufferObject`; Qt Quick is
+  forced onto the OpenGL graphics API. See
+  [ADR 0002](docs/adr/0002-qml-for-compositor-hosted-apps.md) and
+  [ADR 0003](docs/adr/0003-simfy-opengl-renderer-in-qt-quick.md).
+- master-control-module is now a Qt Quick (QML) application (module
+  `EvH.MasterControl`); the former `MainWindow` controller logic lives in the
+  `ControlPanel` C++ backend exposed to QML.
+- Code moved to hierarchical namespaces (`EvH::MasterControl`, `EvH::SimFy`,
+  `EvH::SimFy::Rendering`).
+- Repository restructured into components under `apps/` and `services/`.
+- Dev container: added `qml6-module-qtqml` so `qmllint` can resolve QtQml types,
+  and Qt Quick runtime modules for the QML apps.
+
+### Removed
+
+- master-control-module: Qt Widgets UI (`MainWindow` and the widget-based
+  `FlipSwitch`, `ImageToggleSwitch` and `LedIndicator`) and its Qt Widgets
+  dependency.
+- SimFy: Qt Widgets UI (the `QOpenGLWidget`-based `SceneView` and
+  `QApplication`) and its Qt Widgets / Qt OpenGL Widgets dependencies.
+
+### Fixed
+
+- No information yet
+
+[Unreleased]: https://github.com/hasithsuran/EventHorizon/commits/development

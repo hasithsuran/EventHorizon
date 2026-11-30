@@ -31,7 +31,7 @@ A compact, dark-themed desktop control panel built with Qt6. Designed for embedd
 
 ## Requirements
 
-- Qt 6.4 or later (Qml, Quick for master-control-module; Widgets for SimFy; WaylandCompositor for compositor)
+- Qt 6.4 or later (Qml, Quick for master-control-module and SimFy; OpenGL for SimFy; WaylandCompositor for compositor)
 - CMake 3.20+
 - C++17
 - Linux kernel with SocketCAN (`vcan` module)
@@ -59,6 +59,9 @@ cmake --build build
 ```bash
 cmake --build build --target docs
 ```
+
+Changes are listed in [CHANGELOG.md](CHANGELOG.md); the reasons behind significant design
+decisions are recorded as Architecture Decision Records in [docs/adr](docs/adr/README.md).
 
 ---
 

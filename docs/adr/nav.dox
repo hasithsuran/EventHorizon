@@ -1,0 +1,17 @@
+/*
+ * Doxygen-only navigation: nests each ADR page under the ADR index
+ * (README.md) in the generated sidebar. GitHub does not render this file.
+ * The links are hidden because README.md already lists the records in its
+ * table. Add one \subpage line per new ADR (page name = md_docs_adr_ + the
+ * file name without .md, with '-' replaced by '_').
+ */
+
+/** \page md_docs_adr_README
+ * \htmlonly<div style="display:none">\endhtmlonly
+ * \subpage md_docs_adr_0001_record_architecture_decisions
+ * \subpage md_docs_adr_0002_qml_for_compositor_hosted_apps
+ * \subpage md_docs_adr_0003_simfy_opengl_renderer_in_qt_quick
+ * \subpage md_docs_adr_0004_simfy_background_model_loading
+ * \subpage md_docs_adr_0005_simfy_gpu_compressed_textures
+ * \htmlonly</div>\endhtmlonly
+ */

@@ -109,7 +109,8 @@ RUN apt-get update && apt install -y can-utils iproute2
 RUN apt-get update && apt-get install -y --no-install-recommends \
     qt6-svg-dev
 
-# SimFy: Qt OpenGL modules, Assimp model loading, Mesa GL drivers
+# SimFy: Qt OpenGL (renderer behind the QML SceneView item), Assimp model loading, Mesa GL drivers.
+# Its Qt Quick runtime modules are installed with master-control-module's below.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libqt6opengl6-dev \
     libassimp-dev \
@@ -129,8 +130,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     qml6-module-qtqml-workerscript \
     && rm -rf /var/lib/apt/lists/*
 
-# master-control-module: Qt Quick (QML) UI runtime modules
+# master-control-module, SimFy: Qt Quick (QML) UI runtime modules.
+# qml6-module-qtqml ships the QtQml qmltypes (Qt namespace enums, value types)
+# that qmllint needs to check the apps' QML.
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    qml6-module-qtqml \
     qml6-module-qtquick \
     qml6-module-qtquick-window \
     qml6-module-qtquick-templates \

@@ -3,75 +3,132 @@
 
 /**
  * @file SceneView.h
- * @brief OpenGL viewport that renders the SimFy scene.
+ * @brief Qt Quick item that renders the SimFy scene with OpenGL.
  */
 
 #pragma once
-#include <QMatrix4x4>
-#include <QOpenGLExtraFunctions>
-#include <QOpenGLShaderProgram>
-#include <QOpenGLWidget>
-#include <QPoint>
-#include <QVector3D>
+#include <QFutureWatcher>
+#include <QQuickFramebufferObject>
+#include <QUrl>
+#include <QtQml/qqmlregistration.h>
 #include <memory>
-
-namespace EvH::SimFy::Rendering {
-class Model;
-}
 
 namespace EvH::SimFy {
 
+namespace Rendering {
+struct ModelData;
+}
+
 /**
  * @class SceneView
- * @brief QOpenGLWidget that renders a single model with an orbit camera.
+ * @brief QML item that renders a single model with an orbit camera.
  *
- * After the model loads, the camera is placed so the model's bounding box
- * fills the view. Dragging with the left mouse button orbits the camera
- * around the model's center: horizontal drag changes yaw, vertical drag
- * changes pitch (clamped to avoid flipping over the poles). There is no
- * panning or zoom. Lights are fixed in world space.
- * Shading is Blinn-Phong with a key light, a fill light and hemisphere ambient.
+ * The item owns only GUI-thread state: the model source, the loaded model
+ * data and the camera angles. Rendering happens on the scene graph render
+ * thread in Rendering::SceneRenderer, which copies this state in
+ * synchronize() and draws into an OpenGL framebuffer object that Qt Quick
+ * composites like any other texture. The window must therefore use the
+ * OpenGL graphics API (see main()).
+ *
+ * Setting @ref source starts loading the model on the global thread pool
+ * (Rendering::loadModelData()), so the window shows up immediately and the
+ * model appears once it is decoded; @ref status reports progress. Only the
+ * final GPU upload runs on the render thread. The decoded data is kept so the
+ * renderer can re-upload it if Qt Quick recreates the scene graph.
+ *
+ * The camera always looks at the center of the model's bounding box from a
+ * distance that fits the whole model in view. Its direction is set by
+ * @ref cameraYaw and @ref cameraPitch; the item does no input handling itself,
+ * so QML decides how they are driven (Main.qml orbits with a DragHandler).
+ *
+ * @code{.qml}
+ * SceneView {
+ *     anchors.fill: parent
+ *     source: "file:///path/to/model.glb"
+ *     cameraYaw: 40
+ *     cameraPitch: 20
+ * }
+ * @endcode
  */
-class SceneView : public QOpenGLWidget, protected QOpenGLExtraFunctions
+class SceneView : public QQuickFramebufferObject
 {
     Q_OBJECT
+    QML_ELEMENT
+
+    /// Model file to render (glTF/GLB, OBJ, FBX, ...). Must be a local file:
+    /// Assimp cannot read from Qt resources.
+    Q_PROPERTY(QUrl source READ source WRITE setSource NOTIFY sourceChanged FINAL)
+
+    /// Loading state of @ref source.
+    Q_PROPERTY(Status status READ status NOTIFY statusChanged FINAL)
+
+    /// Why loading failed when @ref status is Error; empty otherwise.
+    Q_PROPERTY(QString errorString READ errorString NOTIFY statusChanged FINAL)
+
+    /// Camera rotation around the world Y axis, in degrees. 0 looks along -Z
+    /// (camera on the +Z side of the model). Wrapped into (-360, 360).
+    Q_PROPERTY(qreal cameraYaw READ cameraYaw WRITE setCameraYaw NOTIFY cameraYawChanged FINAL)
+
+    /// Camera elevation above the horizontal plane, in degrees. Clamped to
+    /// ±maxCameraPitch so the view never flips over the poles.
+    Q_PROPERTY(
+        qreal cameraPitch READ cameraPitch WRITE setCameraPitch NOTIFY cameraPitchChanged FINAL)
+
+    /// Upper bound for |cameraPitch|, in degrees.
+    Q_PROPERTY(qreal maxCameraPitch READ maxCameraPitch CONSTANT FINAL)
 
 public:
+    /// Loading state, as for QML's Image.
+    enum Status {
+        Null,    ///< no source set
+        Loading, ///< source is being loaded in the background
+        Ready,   ///< model loaded and handed to the renderer
+        Error    ///< loading failed, see errorString
+    };
+    Q_ENUM(Status)
+
     /**
-     * @brief Constructs the view.
-     * @param modelPath  Model file to load once the OpenGL context exists.
-     * @param parent     Optional Qt parent.
+     * @brief Constructs the view with a three-quarter camera angle from the
+     *        front right, slightly above the model.
      */
-    explicit SceneView(const QString &modelPath, QWidget *parent = nullptr);
+    explicit SceneView(QQuickItem *parent = nullptr);
     ~SceneView() override;
 
-    QSize sizeHint() const override { return {1280, 720}; }
+    /// Called by Qt Quick on the render thread.
+    Renderer *createRenderer() const override;
 
-protected:
-    void initializeGL() override;
-    void resizeGL(int w, int h) override;
-    void paintGL() override;
-    void mousePressEvent(QMouseEvent *event) override;
-    void mouseMoveEvent(QMouseEvent *event) override;
-    void mouseReleaseEvent(QMouseEvent *event) override;
+    QUrl    source() const { return m_source; }
+    void    setSource(const QUrl &source);
+    Status  status() const { return m_status; }
+    QString errorString() const { return m_errorString; }
+    qreal   cameraYaw() const { return m_yawDeg; }
+    void    setCameraYaw(qreal degrees);
+    qreal   cameraPitch() const { return m_pitchDeg; }
+    void    setCameraPitch(qreal degrees);
+    qreal   maxCameraPitch() const;
+
+    /// Loaded model, or null. Read by the renderer in synchronize().
+    std::shared_ptr<const Rendering::ModelData> modelData() const { return m_modelData; }
+
+signals:
+    void sourceChanged();
+    void statusChanged();
+    void cameraYawChanged();
+    void cameraPitchChanged();
 
 private:
-    void frameModel();
-    void updateView();
+    using ModelDataPtr = std::shared_ptr<const Rendering::ModelData>;
 
-    QString                                       m_modelPath;
-    std::unique_ptr<EvH::SimFy::Rendering::Model> m_model;
-    QOpenGLShaderProgram                          m_program;
-    QMatrix4x4                                    m_view;
-    QMatrix4x4                                    m_projection;
-    QVector3D                                     m_cameraPos;
-    QVector3D                                     m_target;
-    float                                         m_sceneRadius = 1.0F;
-    float                                         m_distance    = 1.0F;
-    float  m_yawDeg   = 0.0F; ///< rotation around the world Y axis
-    float  m_pitchDeg = 0.0F; ///< elevation above the horizontal plane
-    QPoint m_lastMousePos;
-    bool   m_dragging = false;
+    void onLoadFinished();
+    void setStatus(Status status, const QString &errorString = {});
+
+    QUrl                         m_source;
+    Status                       m_status = Null;
+    QString                      m_errorString;
+    ModelDataPtr                 m_modelData;
+    QFutureWatcher<ModelDataPtr> m_loader;
+    qreal                        m_yawDeg   = 0.0;
+    qreal                        m_pitchDeg = 0.0;
 };
 
 } // namespace EvH::SimFy

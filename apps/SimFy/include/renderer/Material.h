@@ -8,16 +8,17 @@
 
 #pragma once
 
-#include <QOpenGLTexture>
 #include <QVector4D>
+
+class QOpenGLTexture;
 
 namespace EvH::SimFy::Rendering {
 
 struct Material
 {
-    QVector4D                       baseColor{1.0F, 1.0F, 1.0F, 1.0F};
-    std::unique_ptr<QOpenGLTexture> texture;
-    bool                            blend = false;
+    QVector4D       baseColor{1.0F, 1.0F, 1.0F, 1.0F};
+    QOpenGLTexture *texture = nullptr; ///< owned by Model; may be shared with other materials
+    bool            blend   = false;
 };
 
 } // namespace EvH::SimFy::Rendering
