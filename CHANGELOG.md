@@ -10,6 +10,11 @@ Design decisions behind these changes are recorded in [docs/adr](docs/adr/README
 
 ### Added
 
+- SimFy: procedural Mars terrain under the rover — dunes, hills, pebbles and
+  boulders displaced from a generated height map in the vertex shader, with
+  sand/rock shading, grain, wind ripples and an edge fade. Generated in the
+  background together with the model; the scene appears once both are ready.
+  See [ADR 0006](docs/adr/0006-simfy-procedural-terrain.md).
 - SimFy: `SceneView` exposes `status` (`Null`, `Loading`, `Ready`, `Error`) and
   `errorString`; the window shows "Loading model…" or the load error instead of
   an empty scene.
@@ -41,6 +46,8 @@ Design decisions behind these changes are recorded in [docs/adr](docs/adr/README
 - master-control-module is now a Qt Quick (QML) application (module
   `EvH.MasterControl`); the former `MainWindow` controller logic lives in the
   `ControlPanel` C++ backend exposed to QML.
+- SimFy: camera pitch is limited to 5–85° (was ±85°) so the camera stays
+  above the ground; `SceneView` gains `minCameraPitch`.
 - Code moved to hierarchical namespaces (`EvH::MasterControl`, `EvH::SimFy`,
   `EvH::SimFy::Rendering`).
 - Repository restructured into components under `apps/` and `services/`.

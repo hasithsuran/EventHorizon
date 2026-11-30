@@ -11,89 +11,41 @@
 #include <SceneView.h>
 #include <renderer/Model.h>
 #include <renderer/ModelData.h>
+#include <renderer/Shaders.h>
+#include <renderer/Terrain.h>
+#include <renderer/TerrainData.h>
 
 namespace EvH::SimFy::Rendering {
 
 constexpr float kFovDegrees  = 40.0F;
 constexpr int   kMsaaSamples = 4;
 
-const char *kVertexShader = R"(
-#version 330 core
-layout(location = 0) in vec3 aPosition;
-layout(location = 1) in vec3 aNormal;
-layout(location = 2) in vec2 aUv;
+// Background color; the terrain edge fades into it (display space)
+const QVector3D kClearColor(0.05F, 0.06F, 0.08F);
 
-uniform mat4 uModel;
-uniform mat4 uView;
-uniform mat4 uProjection;
-uniform mat3 uNormalMatrix;
+// Far plane in model radii: covers the terrain corners seen from the orbit
+constexpr float kFarPlaneRadii = 40.0F;
 
-out vec3 vWorldPos;
-out vec3 vNormal;
-out vec2 vUv;
+namespace {
 
-void main()
+bool buildProgram(QOpenGLShaderProgram &program,
+                  const QByteArray     &vertex,
+                  const QByteArray     &fragment,
+                  const char           *name)
 {
-    vec4 world  = uModel * vec4(aPosition, 1.0);
-    vWorldPos   = world.xyz;
-    vNormal     = uNormalMatrix * aNormal;
-    vUv         = aUv;
-    gl_Position = uProjection * uView * world;
+    const bool ok = program.addShaderFromSourceCode(QOpenGLShader::Vertex, vertex)
+                    && program.addShaderFromSourceCode(QOpenGLShader::Fragment, fragment)
+                    && program.link();
+    if (!ok) qCritical("SimFy: %s shader error: %s", name, qPrintable(program.log()));
+    return ok;
 }
-)";
 
-// Lighting is done in linear space: textures are sRGB, output is re-encoded.
-const char *kFragmentShader = R"(
-#version 330 core
-in vec3 vWorldPos;
-in vec3 vNormal;
-in vec2 vUv;
-
-uniform sampler2D uBaseColorTex;
-uniform bool      uHasTexture;
-uniform vec4      uBaseColor;
-uniform vec3      uCameraPos;
-
-out vec4 fragColor;
-
-const vec3 kKeyDir   = normalize(vec3(-0.5, -1.0, -0.4)); // direction light travels
-const vec3 kKeyColor = vec3(1.0, 0.96, 0.9) * 1.6;
-const vec3 kFillDir  = normalize(vec3(0.7, -0.3, 0.6));
-const vec3 kFillColor = vec3(0.45, 0.55, 0.7) * 0.5;
-const vec3 kSky      = vec3(0.35, 0.40, 0.50);
-const vec3 kGround   = vec3(0.12, 0.10, 0.09);
-
-void main()
-{
-    vec4 base = uBaseColor;
-    if (uHasTexture) {
-        vec4 tex = texture(uBaseColorTex, vUv);
-        base *= vec4(pow(tex.rgb, vec3(2.2)), tex.a);
-    }
-
-    vec3 N = normalize(vNormal);
-    if (!gl_FrontFacing) N = -N;
-    vec3 V = normalize(uCameraPos - vWorldPos);
-
-    vec3 color = base.rgb * mix(kGround, kSky, N.y * 0.5 + 0.5);
-
-    vec3  L    = -kKeyDir;
-    float diff = max(dot(N, L), 0.0);
-    float spec = pow(max(dot(N, normalize(L + V)), 0.0), 48.0) * 0.3;
-    color += (base.rgb * diff + spec) * kKeyColor;
-
-    L     = -kFillDir;
-    color += base.rgb * max(dot(N, L), 0.0) * kFillColor;
-
-    color     = color / (color + vec3(1.0));      // Reinhard tone map
-    fragColor = vec4(pow(color, vec3(1.0 / 2.2)), base.a);
-}
-)";
+} // namespace
 
 SceneRenderer::SceneRenderer() = default;
 
 // Qt Quick destroys the renderer on the render thread with the context
-// current, so the GL objects owned by m_model and m_program release cleanly.
+// current, so the GL objects owned by the members release cleanly.
 SceneRenderer::~SceneRenderer() = default;
 
 QOpenGLFramebufferObject *SceneRenderer::createFramebufferObject(const QSize &size)
@@ -112,6 +64,10 @@ void SceneRenderer::synchronize(QQuickFramebufferObject *item)
         m_modelData     = view->modelData();
         m_uploadPending = true;
     }
+    if (view->terrainData() != m_terrainData) {
+        m_terrainData          = view->terrainData();
+        m_terrainUploadPending = true;
+    }
     m_yawDeg   = float(view->cameraYaw());
     m_pitchDeg = float(view->cameraPitch());
 }
@@ -121,10 +77,10 @@ void SceneRenderer::initializeGl()
     initializeOpenGLFunctions();
     m_glInitialized = true;
 
-    m_programReady = m_program.addShaderFromSourceCode(QOpenGLShader::Vertex, kVertexShader)
-                     && m_program.addShaderFromSourceCode(QOpenGLShader::Fragment, kFragmentShader)
-                     && m_program.link();
-    if (!m_programReady) qCritical("SimFy: shader error: %s", qPrintable(m_program.log()));
+    m_modelProgramReady
+        = buildProgram(m_modelProgram, Shaders::modelVertex(), Shaders::modelFragment(), "model");
+    m_terrainProgramReady = buildProgram(m_terrainProgram, Shaders::terrainVertex(),
+                                         Shaders::terrainFragment(), "terrain");
 }
 
 void SceneRenderer::uploadModel()
@@ -136,6 +92,7 @@ void SceneRenderer::uploadModel()
     m_model->upload(*m_modelData);
 
     m_target      = (m_model->boundsMin() + m_model->boundsMax()) * 0.5F;
+    m_groundY     = m_model->boundsMin().y();
     m_sceneRadius = (m_model->boundsMax() - m_model->boundsMin()).length() * 0.5F;
     m_distance    = m_sceneRadius / qSin(qDegreesToRadians(kFovDegrees * 0.5F)) * 0.7F;
 }
@@ -155,7 +112,8 @@ void SceneRenderer::updateCamera(const QSize &viewportSize)
                              ? float(viewportSize.width()) / float(viewportSize.height())
                              : 1.0F;
     m_projection.setToIdentity();
-    m_projection.perspective(kFovDegrees, aspect, m_sceneRadius * 0.05F, m_sceneRadius * 20.0F);
+    m_projection.perspective(kFovDegrees, aspect, m_sceneRadius * 0.05F,
+                             m_sceneRadius * kFarPlaneRadii);
 }
 
 void SceneRenderer::render()
@@ -165,6 +123,14 @@ void SceneRenderer::render()
         m_uploadPending = false;
         uploadModel();
     }
+    if (m_terrainUploadPending) {
+        m_terrainUploadPending = false;
+        m_terrain.reset();
+        if (m_terrainData) {
+            m_terrain = std::make_unique<Terrain>();
+            m_terrain->upload(*m_terrainData);
+        }
+    }
 
     // Qt Quick shares this context and only resets state to GL defaults before
     // calling render(); the FBO is bound and the viewport covers it.
@@ -172,22 +138,45 @@ void SceneRenderer::render()
     glDepthFunc(GL_LESS);
     glDepthMask(GL_TRUE);
     glEnable(GL_MULTISAMPLE);
-    glClearColor(0.05F, 0.06F, 0.08F, 1.0F);
+    glClearColor(kClearColor.x(), kClearColor.y(), kClearColor.z(), 1.0F);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    if (!m_model || !m_programReady) return;
+    // Draw nothing until both are ready (SceneView::status): the terrain is
+    // placed relative to the model, and the model should not float in a void
+    if (!m_model || !m_terrain) return;
 
     updateCamera(framebufferObject()->size());
+    drawTerrain();
+    drawModel();
+}
+
+void SceneRenderer::drawTerrain()
+{
+    if (!m_terrain || !m_terrainProgramReady) return;
+
+    m_terrainProgram.bind();
+    m_terrainProgram.setUniformValue("uView", m_view);
+    m_terrainProgram.setUniformValue("uProjection", m_projection);
+    m_terrainProgram.setUniformValue("uCameraPos", m_cameraPos);
+    m_terrainProgram.setUniformValue("uFogColor", kClearColor);
+    m_terrain->draw(m_terrainProgram,
+                    {QVector2D(m_target.x(), m_target.z()), m_groundY, m_sceneRadius});
+    m_terrainProgram.release();
+}
+
+void SceneRenderer::drawModel()
+{
+    if (!m_modelProgramReady) return;
 
     const QMatrix4x4 model; // identity: node transforms are baked in at load
-    m_program.bind();
-    m_program.setUniformValue("uModel", model);
-    m_program.setUniformValue("uView", m_view);
-    m_program.setUniformValue("uProjection", m_projection);
-    m_program.setUniformValue("uNormalMatrix", model.normalMatrix());
-    m_program.setUniformValue("uCameraPos", m_cameraPos);
-    m_program.setUniformValue("uBaseColorTex", 0);
-    m_model->draw(m_program);
-    m_program.release();
+    m_modelProgram.bind();
+    m_modelProgram.setUniformValue("uModel", model);
+    m_modelProgram.setUniformValue("uView", m_view);
+    m_modelProgram.setUniformValue("uProjection", m_projection);
+    m_modelProgram.setUniformValue("uNormalMatrix", model.normalMatrix());
+    m_modelProgram.setUniformValue("uCameraPos", m_cameraPos);
+    m_modelProgram.setUniformValue("uBaseColorTex", 0);
+    m_model->draw(m_modelProgram);
+    m_modelProgram.release();
 }
 
 } // namespace EvH::SimFy::Rendering

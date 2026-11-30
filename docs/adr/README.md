@@ -12,6 +12,7 @@ that supersedes the old one.
 | [0003](0003-simfy-opengl-renderer-in-qt-quick.md) | Keep SimFy's OpenGL renderer inside Qt Quick | Accepted |
 | [0004](0004-simfy-background-model-loading.md) | Load SimFy models in the background | Accepted |
 | [0005](0005-simfy-gpu-compressed-textures.md) | GPU-compressed (BC7) textures for SimFy | Proposed, deferred |
+| [0006](0006-simfy-procedural-terrain.md) | Procedural Mars terrain by vertex-shader displacement | Accepted |
 
 To add a record, copy the newest one, take the next number, add a row
 here, and add a `\subpage` line to [nav.dox](nav.dox) so the record is

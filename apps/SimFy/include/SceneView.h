@@ -17,7 +17,8 @@ namespace EvH::SimFy {
 
 namespace Rendering {
 struct ModelData;
-}
+struct TerrainData;
+} // namespace Rendering
 
 /**
  * @class SceneView
@@ -35,6 +36,11 @@ struct ModelData;
  * model appears once it is decoded; @ref status reports progress. Only the
  * final GPU upload runs on the render thread. The decoded data is kept so the
  * renderer can re-upload it if Qt Quick recreates the scene graph.
+ *
+ * The model stands on procedural Mars terrain (Rendering::TerrainData), which
+ * is generated on the thread pool, in parallel with the model, when the item
+ * is created. The scene is shown only once both are ready, so the model never
+ * appears without ground under it; @ref status stays Loading until then.
  *
  * The camera always looks at the center of the model's bounding box from a
  * distance that fits the whole model in view. Its direction is set by
@@ -70,11 +76,15 @@ class SceneView : public QQuickFramebufferObject
     Q_PROPERTY(qreal cameraYaw READ cameraYaw WRITE setCameraYaw NOTIFY cameraYawChanged FINAL)
 
     /// Camera elevation above the horizontal plane, in degrees. Clamped to
-    /// ±maxCameraPitch so the view never flips over the poles.
+    /// [minCameraPitch, maxCameraPitch]: above the ground, and short of the
+    /// pole so the view never flips.
     Q_PROPERTY(
         qreal cameraPitch READ cameraPitch WRITE setCameraPitch NOTIFY cameraPitchChanged FINAL)
 
-    /// Upper bound for |cameraPitch|, in degrees.
+    /// Lower bound for cameraPitch, in degrees.
+    Q_PROPERTY(qreal minCameraPitch READ minCameraPitch CONSTANT FINAL)
+
+    /// Upper bound for cameraPitch, in degrees.
     Q_PROPERTY(qreal maxCameraPitch READ maxCameraPitch CONSTANT FINAL)
 
 public:
@@ -82,7 +92,7 @@ public:
     enum Status {
         Null,    ///< no source set
         Loading, ///< source is being loaded in the background
-        Ready,   ///< model loaded and handed to the renderer
+        Ready,   ///< model loaded and terrain generated; both handed to the renderer
         Error    ///< loading failed, see errorString
     };
     Q_ENUM(Status)
@@ -105,10 +115,14 @@ public:
     void    setCameraYaw(qreal degrees);
     qreal   cameraPitch() const { return m_pitchDeg; }
     void    setCameraPitch(qreal degrees);
+    qreal   minCameraPitch() const;
     qreal   maxCameraPitch() const;
 
     /// Loaded model, or null. Read by the renderer in synchronize().
     std::shared_ptr<const Rendering::ModelData> modelData() const { return m_modelData; }
+
+    /// Generated terrain, or null while generating. Read by the renderer in synchronize().
+    std::shared_ptr<const Rendering::TerrainData> terrainData() const { return m_terrainData; }
 
 signals:
     void sourceChanged();
@@ -117,18 +131,22 @@ signals:
     void cameraPitchChanged();
 
 private:
-    using ModelDataPtr = std::shared_ptr<const Rendering::ModelData>;
+    using ModelDataPtr   = std::shared_ptr<const Rendering::ModelData>;
+    using TerrainDataPtr = std::shared_ptr<const Rendering::TerrainData>;
 
     void onLoadFinished();
+    void updateReadyStatus();
     void setStatus(Status status, const QString &errorString = {});
 
-    QUrl                         m_source;
-    Status                       m_status = Null;
-    QString                      m_errorString;
-    ModelDataPtr                 m_modelData;
-    QFutureWatcher<ModelDataPtr> m_loader;
-    qreal                        m_yawDeg   = 0.0;
-    qreal                        m_pitchDeg = 0.0;
+    QUrl                           m_source;
+    Status                         m_status = Null;
+    QString                        m_errorString;
+    ModelDataPtr                   m_modelData;
+    QFutureWatcher<ModelDataPtr>   m_loader;
+    TerrainDataPtr                 m_terrainData;
+    QFutureWatcher<TerrainDataPtr> m_terrainLoader;
+    qreal                          m_yawDeg   = 0.0;
+    qreal                          m_pitchDeg = 0.0;
 };
 
 } // namespace EvH::SimFy
