@@ -4,6 +4,7 @@
 #include <SceneView.h>
 #include <renderer/ModelData.h>
 #include <renderer/SceneRenderer.h>
+#include <renderer/TerrainData.h>
 
 #include <QVector3D>
 #include <QtConcurrent/QtConcurrentRun>
@@ -12,7 +13,9 @@
 
 namespace EvH::SimFy {
 
-constexpr qreal kMaxPitchDeg = 85.0; // keep away from the poles
+constexpr qreal         kMinPitchDeg = 5.0;         // stay above the ground
+constexpr qreal         kMaxPitchDeg = 85.0;        // keep away from the pole
+constexpr std::uint32_t kTerrainSeed = 0x4d415253U; // "MARS": same terrain every launch
 
 SceneView::SceneView(QQuickItem *parent)
     : QQuickFramebufferObject(parent)
@@ -27,6 +30,17 @@ SceneView::SceneView(QQuickItem *parent)
     m_pitchDeg              = qRadiansToDegrees(std::asin(viewDir.y()));
 
     connect(&m_loader, &QFutureWatcher<ModelDataPtr>::finished, this, &SceneView::onLoadFinished);
+
+    // The terrain does not depend on the model (it is sized in model radii),
+    // so it is generated in parallel with the model load.
+    connect(&m_terrainLoader, &QFutureWatcher<TerrainDataPtr>::finished, this, [this] {
+        m_terrainData = m_terrainLoader.result();
+        updateReadyStatus();
+    });
+    m_terrainLoader.setFuture(QtConcurrent::run([] {
+        return std::make_shared<const Rendering::TerrainData>(
+            Rendering::generateTerrain(kTerrainSeed));
+    }));
 }
 
 // A load still running keeps going on the pool; it holds no reference to
@@ -72,6 +86,13 @@ void SceneView::onLoadFinished()
         return;
     }
     m_modelData = std::move(data);
+    updateReadyStatus();
+}
+
+void SceneView::updateReadyStatus()
+{
+    // The model and terrain finish independently; show them together
+    if (m_status != Loading || !m_modelData || !m_terrainData) return;
     setStatus(Ready);
     update();
 }
@@ -95,11 +116,16 @@ void SceneView::setCameraYaw(qreal degrees)
 
 void SceneView::setCameraPitch(qreal degrees)
 {
-    degrees = qBound(-kMaxPitchDeg, degrees, kMaxPitchDeg);
+    degrees = qBound(kMinPitchDeg, degrees, kMaxPitchDeg);
     if (qFuzzyCompare(degrees, m_pitchDeg)) return;
     m_pitchDeg = degrees;
     emit cameraPitchChanged();
     update();
+}
+
+qreal SceneView::minCameraPitch() const
+{
+    return kMinPitchDeg;
 }
 
 qreal SceneView::maxCameraPitch() const

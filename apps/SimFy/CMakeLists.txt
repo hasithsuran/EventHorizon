@@ -29,6 +29,9 @@ qt_add_qml_module(${PROJECT_NAME}
         include/renderer/SceneRenderer.h    src/renderer/SceneRenderer.cpp
         include/renderer/Model.h            src/renderer/Model.cpp
         include/renderer/ModelData.h        src/renderer/ModelData.cpp
+        include/renderer/Shaders.h          src/renderer/Shaders.cpp
+        include/renderer/Terrain.h          src/renderer/Terrain.cpp
+        include/renderer/TerrainData.h      src/renderer/TerrainData.cpp
         include/renderer/Material.h
         include/renderer/Mesh.h
     # Tooling only (qmllint, qmlcachegen); runtime resolution is via import paths

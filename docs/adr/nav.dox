@@ -13,5 +13,6 @@
  * \subpage md_docs_adr_0003_simfy_opengl_renderer_in_qt_quick
  * \subpage md_docs_adr_0004_simfy_background_model_loading
  * \subpage md_docs_adr_0005_simfy_gpu_compressed_textures
+ * \subpage md_docs_adr_0006_simfy_procedural_terrain
  * \htmlonly</div>\endhtmlonly
  */

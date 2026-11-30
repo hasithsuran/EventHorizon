@@ -18,6 +18,8 @@ namespace EvH::SimFy::Rendering {
 
 class Model;
 struct ModelData;
+class Terrain;
+struct TerrainData;
 
 /**
  * @class SceneRenderer
@@ -26,12 +28,13 @@ struct ModelData;
  * Created by SceneView::createRenderer() and only ever used on the scene
  * graph render thread with the OpenGL context current. In synchronize() it
  * picks up the item's loaded ModelData and camera angles; in render() it
- * uploads a newly loaded model, places the camera so the model's bounding box
- * fills the view, and draws. Until a model is ready it just clears.
+ * uploads newly loaded model and terrain data, places the camera so the
+ * model's bounding box fills the view, and draws the terrain under the model,
+ * then the model. Until both are ready it just clears.
  *
- * Shading is Blinn-Phong with a key light, a fill light and hemisphere
- * ambient; lights are fixed in world space. Requires an OpenGL 3.3 core
- * context (GLSL 330).
+ * Shading (Shaders) is Blinn-Phong with a key light, a fill light and
+ * hemisphere ambient; lights are fixed in world space. Requires an OpenGL 3.3
+ * core context (GLSL 330).
  */
 class SceneRenderer : public QQuickFramebufferObject::Renderer, protected QOpenGLExtraFunctions
 {
@@ -48,14 +51,21 @@ protected:
 private:
     void initializeGl();
     void uploadModel();
+    void drawTerrain();
+    void drawModel();
     void updateCamera(const QSize &viewportSize);
 
-    bool                             m_glInitialized = false;
-    bool                             m_programReady  = false;
-    bool                             m_uploadPending = false;
-    std::shared_ptr<const ModelData> m_modelData; ///< last data seen in synchronize()
-    std::unique_ptr<Model>           m_model;
-    QOpenGLShaderProgram             m_program;
+    bool                               m_glInitialized        = false;
+    bool                               m_modelProgramReady    = false;
+    bool                               m_terrainProgramReady  = false;
+    bool                               m_uploadPending        = false;
+    bool                               m_terrainUploadPending = false;
+    std::shared_ptr<const ModelData>   m_modelData;   ///< last data seen in synchronize()
+    std::shared_ptr<const TerrainData> m_terrainData; ///< last data seen in synchronize()
+    std::unique_ptr<Model>             m_model;
+    std::unique_ptr<Terrain>           m_terrain;
+    QOpenGLShaderProgram               m_modelProgram;
+    QOpenGLShaderProgram               m_terrainProgram;
 
     // Camera state (copied from SceneView in synchronize())
     float m_yawDeg   = 0.0F;
@@ -63,6 +73,7 @@ private:
 
     // Derived from the loaded model's bounds
     QVector3D m_target;
+    float     m_groundY     = 0.0F; ///< the model's lowest point: terrain height 0
     float     m_sceneRadius = 1.0F;
     float     m_distance    = 1.0F;
 
