@@ -6,6 +6,9 @@
 // Drag with the left mouse button (or one finger) to orbit the camera around
 // the model: horizontal drag changes yaw, vertical drag changes pitch
 // (SceneView clamps it). There is no panning or zoom.
+//
+// The model loads in the background: the window appears at once and a status
+// line is shown until the model is ready (or if it fails to load).
 
 pragma ComponentBehavior: Bound
 
@@ -50,5 +53,15 @@ Window {
                 lastPos = pos
             }
         }
+    }
+
+    Text {
+        anchors.centerIn: parent
+        visible: scene.status === SceneView.Loading || scene.status === SceneView.Error
+        text: scene.status === SceneView.Error ? "Failed to load model: " + scene.errorString
+                                               : "Loading model…"
+        color: scene.status === SceneView.Error ? "#d9534f" : "#8a93a6"
+        font.pointSize: 10
+        font.letterSpacing: 1
     }
 }

@@ -1,7 +1,7 @@
 project(SimFy VERSION 1.0.0)
 
 # Qt 6.4 is the oldest supported version (Debian 12 dev container)
-find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui OpenGL Qml Quick)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Concurrent OpenGL Qml Quick)
 find_package(assimp REQUIRED)
 
 set(CMAKE_AUTOMOC ON)
@@ -28,6 +28,7 @@ qt_add_qml_module(${PROJECT_NAME}
         include/SceneView.h                 src/SceneView.cpp
         include/renderer/SceneRenderer.h    src/renderer/SceneRenderer.cpp
         include/renderer/Model.h            src/renderer/Model.cpp
+        include/renderer/ModelData.h        src/renderer/ModelData.cpp
         include/renderer/Material.h
         include/renderer/Mesh.h
     # Tooling only (qmllint, qmlcachegen); runtime resolution is via import paths
@@ -42,6 +43,7 @@ target_include_directories(${PROJECT_NAME} PRIVATE
 target_link_libraries(${PROJECT_NAME} PRIVATE
     Qt6::Core
     Qt6::Gui
+    Qt6::Concurrent
     Qt6::OpenGL
     Qt6::Qml
     Qt6::Quick

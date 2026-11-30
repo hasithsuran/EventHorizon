@@ -35,6 +35,7 @@ services.
 
 - Full API docs are generated per component via Doxygen, each from its own `docs/Doxyfile.in`
 - See each component's `docs/` folder for internal design details
+- Design decisions and the alternatives considered: [Architecture Decision Records](adr/README.md)
 - Class names mentioned on this page link straight into the component's API docs (via Doxygen tag files)
 - Build all docs: `cmake --build . --target docs`
 - Build one component: `cmake --build . --target master-control-module-docs`

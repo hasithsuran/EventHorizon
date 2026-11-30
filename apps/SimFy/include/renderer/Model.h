@@ -3,7 +3,7 @@
 
 /**
  * @file Model.h
- * @brief GPU-resident 3D model loaded through Assimp.
+ * @brief GPU-resident 3D model.
  */
 
 #pragma once
@@ -11,29 +11,27 @@
 #include <QOpenGLExtraFunctions>
 #include <QOpenGLTexture>
 #include <QOpenGLVertexArrayObject>
-#include <QString>
 #include <QVector3D>
-#include <QVector4D>
 #include <memory>
 #include <vector>
 
 #include <renderer/Material.h>
 #include <renderer/Mesh.h>
 
-struct aiScene;
-struct aiMaterial;
 class QOpenGLShaderProgram;
 
 namespace EvH::SimFy::Rendering {
 
+struct ModelData;
+
 /**
  * @class Model
- * @brief Loads a model file (glTF/GLB, OBJ, FBX, ...) with Assimp and uploads it to the GPU.
+ * @brief Uploads a loaded ModelData to the GPU and draws it.
  *
- * Node transforms are baked into the vertices at load time, so the model is
- * drawn with a single model matrix. Each material supports a base color
- * factor, an optional base color texture (embedded or external) and
- * alpha blending. Opaque meshes are drawn before blended ones.
+ * Node transforms are already baked into the vertices, so the model is drawn
+ * with a single model matrix. Each material supports a base color factor, an
+ * optional base color texture and alpha blending. Opaque meshes are drawn
+ * before blended ones.
  *
  * @note All methods except the bounds accessors require a current OpenGL context.
  */
@@ -47,11 +45,14 @@ public:
     Model &operator=(const Model &) = delete;
 
     /**
-     * @brief Loads a model file and uploads its meshes and textures to the GPU.
-     * @param path  Path to the model file.
-     * @return      true on success; on failure errorString() describes the problem.
+     * @brief Creates the vertex buffers and textures for @p data.
+     *
+     * Fast compared to loadModelData(): images are already decoded and in the
+     * upload format, so this is buffer/texture creation and mipmap generation.
+     *
+     * @param data  A valid model (ModelData::isValid()).
      */
-    bool load(const QString &path);
+    void upload(const ModelData &data);
 
     /**
      * @brief Draws all meshes with the given (already bound) shader program.
@@ -65,18 +66,15 @@ public:
     QVector3D boundsMin() const { return m_boundsMin; }
     /// @brief Maximum corner of the model's axis-aligned bounding box.
     QVector3D boundsMax() const { return m_boundsMax; }
-    /// @brief Description of the last load() failure.
-    QString errorString() const { return m_error; }
 
 private:
-    void loadMaterial(const aiScene *scene, const aiMaterial *src, const QString &baseDir);
     void drawMesh(QOpenGLShaderProgram &program, const Mesh &mesh);
 
-    std::vector<std::unique_ptr<Mesh>> m_meshes;
-    std::vector<Material>              m_materials;
-    QVector3D                          m_boundsMin;
-    QVector3D                          m_boundsMax;
-    QString                            m_error;
+    std::vector<std::unique_ptr<Mesh>>           m_meshes;
+    std::vector<Material>                        m_materials;
+    std::vector<std::unique_ptr<QOpenGLTexture>> m_textures;
+    QVector3D                                    m_boundsMin;
+    QVector3D                                    m_boundsMax;
 };
 
 } // namespace EvH::SimFy::Rendering

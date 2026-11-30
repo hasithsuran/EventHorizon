@@ -11,13 +11,13 @@
 #include <QOpenGLExtraFunctions>
 #include <QOpenGLShaderProgram>
 #include <QQuickFramebufferObject>
-#include <QUrl>
 #include <QVector3D>
 #include <memory>
 
 namespace EvH::SimFy::Rendering {
 
 class Model;
+struct ModelData;
 
 /**
  * @class SceneRenderer
@@ -25,9 +25,9 @@ class Model;
  *
  * Created by SceneView::createRenderer() and only ever used on the scene
  * graph render thread with the OpenGL context current. In synchronize() it
- * copies the item's source and camera angles; in render() it (re)loads the
- * model when the source changed, places the camera so the model's bounding
- * box fills the view, and draws.
+ * picks up the item's loaded ModelData and camera angles; in render() it
+ * uploads a newly loaded model, places the camera so the model's bounding box
+ * fills the view, and draws. Until a model is ready it just clears.
  *
  * Shading is Blinn-Phong with a key light, a fill light and hemisphere
  * ambient; lights are fixed in world space. Requires an OpenGL 3.3 core
@@ -47,15 +47,15 @@ protected:
 
 private:
     void initializeGl();
-    void loadModel();
+    void uploadModel();
     void updateCamera(const QSize &viewportSize);
 
-    bool                   m_glInitialized = false;
-    bool                   m_programReady  = false;
-    bool                   m_reloadPending = false;
-    QUrl                   m_source;
-    std::unique_ptr<Model> m_model;
-    QOpenGLShaderProgram   m_program;
+    bool                             m_glInitialized = false;
+    bool                             m_programReady  = false;
+    bool                             m_uploadPending = false;
+    std::shared_ptr<const ModelData> m_modelData; ///< last data seen in synchronize()
+    std::unique_ptr<Model>           m_model;
+    QOpenGLShaderProgram             m_program;
 
     // Camera state (copied from SceneView in synchronize())
     float m_yawDeg   = 0.0F;

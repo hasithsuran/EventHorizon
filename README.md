@@ -60,6 +60,9 @@ cmake --build build
 cmake --build build --target docs
 ```
 
+Changes are listed in [CHANGELOG.md](CHANGELOG.md); the reasons behind significant design
+decisions are recorded as Architecture Decision Records in [docs/adr](docs/adr/README.md).
+
 ---
 
 ## Code formatting

@@ -10,6 +10,7 @@
 
 #include <SceneView.h>
 #include <renderer/Model.h>
+#include <renderer/ModelData.h>
 
 namespace EvH::SimFy::Rendering {
 
@@ -107,9 +108,9 @@ void SceneRenderer::synchronize(QQuickFramebufferObject *item)
 {
     // GUI thread is blocked here, so reading the item is safe
     const auto *view = static_cast<const SceneView *>(item);
-    if (view->source() != m_source) {
-        m_source        = view->source();
-        m_reloadPending = true;
+    if (view->modelData() != m_modelData) {
+        m_modelData     = view->modelData();
+        m_uploadPending = true;
     }
     m_yawDeg   = float(view->cameraYaw());
     m_pitchDeg = float(view->cameraPitch());
@@ -126,19 +127,13 @@ void SceneRenderer::initializeGl()
     if (!m_programReady) qCritical("SimFy: shader error: %s", qPrintable(m_program.log()));
 }
 
-void SceneRenderer::loadModel()
+void SceneRenderer::uploadModel()
 {
     m_model.reset();
-    if (m_source.isEmpty()) return;
+    if (!m_modelData) return; // no source, or still loading
 
-    const QString path  = m_source.isLocalFile() ? m_source.toLocalFile() : m_source.toString();
-    auto          model = std::make_unique<Model>();
-    if (!model->load(path)) {
-        qCritical("SimFy: failed to load '%s': %s", qPrintable(path),
-                  qPrintable(model->errorString()));
-        return;
-    }
-    m_model = std::move(model);
+    m_model = std::make_unique<Model>();
+    m_model->upload(*m_modelData);
 
     m_target      = (m_model->boundsMin() + m_model->boundsMax()) * 0.5F;
     m_sceneRadius = (m_model->boundsMax() - m_model->boundsMin()).length() * 0.5F;
@@ -166,9 +161,9 @@ void SceneRenderer::updateCamera(const QSize &viewportSize)
 void SceneRenderer::render()
 {
     if (!m_glInitialized) initializeGl();
-    if (m_reloadPending) {
-        m_reloadPending = false;
-        loadModel();
+    if (m_uploadPending) {
+        m_uploadPending = false;
+        uploadModel();
     }
 
     // Qt Quick shares this context and only resets state to GL defaults before

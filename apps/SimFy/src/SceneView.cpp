@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: MIT
 
 #include <SceneView.h>
+#include <renderer/ModelData.h>
 #include <renderer/SceneRenderer.h>
 
 #include <QVector3D>
+#include <QtConcurrent/QtConcurrentRun>
 #include <QtMath>
 #include <cmath>
 
@@ -23,7 +25,13 @@ SceneView::SceneView(QQuickItem *parent)
     const QVector3D viewDir = QVector3D(1.0F, 0.55F, 1.2F).normalized();
     m_yawDeg                = qRadiansToDegrees(std::atan2(viewDir.x(), viewDir.z()));
     m_pitchDeg              = qRadiansToDegrees(std::asin(viewDir.y()));
+
+    connect(&m_loader, &QFutureWatcher<ModelDataPtr>::finished, this, &SceneView::onLoadFinished);
 }
+
+// A load still running keeps going on the pool; it holds no reference to
+// this item and its result is simply dropped.
+SceneView::~SceneView() = default;
 
 QQuickFramebufferObject::Renderer *SceneView::createRenderer() const
 {
@@ -35,7 +43,45 @@ void SceneView::setSource(const QUrl &source)
     if (source == m_source) return;
     m_source = source;
     emit sourceChanged();
+
+    // Drop the old model now rather than showing it while the new one loads
+    m_modelData.reset();
     update();
+
+    if (m_source.isEmpty()) {
+        m_loader.setFuture({}); // stop watching any load in flight
+        setStatus(Null);
+        return;
+    }
+
+    const QString path = m_source.isLocalFile() ? m_source.toLocalFile() : m_source.toString();
+    setStatus(Loading);
+    // setFuture() also discards a pending result of a previous load
+    m_loader.setFuture(QtConcurrent::run([path] {
+        return std::make_shared<const Rendering::ModelData>(Rendering::loadModelData(path));
+    }));
+}
+
+void SceneView::onLoadFinished()
+{
+    ModelDataPtr data = m_loader.result();
+    if (!data->isValid()) {
+        qCritical("SimFy: failed to load '%s': %s", qPrintable(m_source.toString()),
+                  qPrintable(data->error));
+        setStatus(Error, data->error);
+        return;
+    }
+    m_modelData = std::move(data);
+    setStatus(Ready);
+    update();
+}
+
+void SceneView::setStatus(Status status, const QString &errorString)
+{
+    if (status == m_status && errorString == m_errorString) return;
+    m_status      = status;
+    m_errorString = errorString;
+    emit statusChanged();
 }
 
 void SceneView::setCameraYaw(qreal degrees)
