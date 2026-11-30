@@ -7,6 +7,7 @@
  */
 
 #pragma once
+#include <QElapsedTimer>
 #include <QFutureWatcher>
 #include <QQuickFramebufferObject>
 #include <QUrl>
@@ -41,6 +42,11 @@ struct TerrainData;
  * is generated on the thread pool, in parallel with the model, when the item
  * is created. The scene is shown only once both are ready, so the model never
  * appears without ground under it; @ref status stays Loading until then.
+ *
+ * A drifting dust haze (Rendering::DustParticles) is animated over time. While
+ * @ref dustEnabled is true and the scene is Ready, the item requests a new
+ * frame after every presented frame, so SimFy renders continuously (at the
+ * display rate); with it off, frames are only rendered on changes.
  *
  * The camera always looks at the center of the model's bounding box from a
  * distance that fits the whole model in view. Its direction is set by
@@ -81,6 +87,10 @@ class SceneView : public QQuickFramebufferObject
     Q_PROPERTY(
         qreal cameraPitch READ cameraPitch WRITE setCameraPitch NOTIFY cameraPitchChanged FINAL)
 
+    /// Animated dust haze on/off. On means continuous rendering.
+    Q_PROPERTY(
+        bool dustEnabled READ dustEnabled WRITE setDustEnabled NOTIFY dustEnabledChanged FINAL)
+
     /// Lower bound for cameraPitch, in degrees.
     Q_PROPERTY(qreal minCameraPitch READ minCameraPitch CONSTANT FINAL)
 
@@ -117,6 +127,12 @@ public:
     void    setCameraPitch(qreal degrees);
     qreal   minCameraPitch() const;
     qreal   maxCameraPitch() const;
+    bool    dustEnabled() const { return m_dustEnabled; }
+    void    setDustEnabled(bool enabled);
+
+    /// Seconds since the item was created; drives the dust animation.
+    /// Read by the renderer in synchronize().
+    float sceneTime() const { return float(double(m_clock.elapsed()) / 1000.0); }
 
     /// Loaded model, or null. Read by the renderer in synchronize().
     std::shared_ptr<const Rendering::ModelData> modelData() const { return m_modelData; }
@@ -129,6 +145,10 @@ signals:
     void statusChanged();
     void cameraYawChanged();
     void cameraPitchChanged();
+    void dustEnabledChanged();
+
+protected:
+    void itemChange(ItemChange change, const ItemChangeData &value) override;
 
 private:
     using ModelDataPtr   = std::shared_ptr<const Rendering::ModelData>;
@@ -137,6 +157,7 @@ private:
     void onLoadFinished();
     void updateReadyStatus();
     void setStatus(Status status, const QString &errorString = {});
+    void onFrameSwapped();
 
     QUrl                           m_source;
     Status                         m_status = Null;
@@ -145,8 +166,11 @@ private:
     QFutureWatcher<ModelDataPtr>   m_loader;
     TerrainDataPtr                 m_terrainData;
     QFutureWatcher<TerrainDataPtr> m_terrainLoader;
-    qreal                          m_yawDeg   = 0.0;
-    qreal                          m_pitchDeg = 0.0;
+    qreal                          m_yawDeg      = 0.0;
+    qreal                          m_pitchDeg    = 0.0;
+    bool                           m_dustEnabled = true;
+    QElapsedTimer                  m_clock;
+    QMetaObject::Connection        m_frameSwappedConnection;
 };
 
 } // namespace EvH::SimFy

@@ -66,6 +66,16 @@ public:
      */
     void draw(QOpenGLShaderProgram &program, const Placement &placement);
 
+    /**
+     * @brief Makes the terrain samplable by another (already bound) program.
+     *
+     * Sets the uniforms declared by the shared terrain GLSL chunk (height map,
+     * placement, remap) plus uDetailTex, and binds the textures to units 1 and
+     * 2. Used by DustParticles to follow the ground. Pair with releaseTextures().
+     */
+    void bindTextures(QOpenGLShaderProgram &program, const Placement &placement);
+    void releaseTextures();
+
 private:
     QOpenGLVertexArrayObject        m_vao;
     QOpenGLBuffer                   m_vbo{QOpenGLBuffer::VertexBuffer};

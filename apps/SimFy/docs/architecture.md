@@ -7,7 +7,8 @@
 SimFy is the xECU-pro 3D world simulator. It is a Qt Quick (QML) application
 whose scene is drawn by a custom C++ item, `SceneView`, rendering the vehicle
 model (`assets/space_rover.glb`, loaded with [Assimp](https://github.com/assimp/assimp))
-with raw OpenGL 3.3 core, standing on procedurally generated Mars terrain.
+with raw OpenGL 3.3 core, standing on procedurally generated Mars terrain
+in a drifting dust haze.
 `main()` forces Qt Quick onto the OpenGL graphics API so the item can share
 the window's GL context.
 
@@ -27,7 +28,8 @@ There is no panning or zoom.
 | SceneRenderer | Render-thread half of SceneView: owns the shader programs, model and terrain, frames the camera on the model's bounds, draws into a 4x MSAA FBO |
 | Model | Uploads a ModelData's meshes, materials and textures to the GPU and draws them |
 | Terrain | Uploads a TerrainData (grid, height map, grain texture) and draws it, displaced in the vertex shader |
-| Shaders | GLSL 330 sources; model and terrain share one lighting chunk |
+| DustParticles | Instanced dust puffs whose motion is computed in the vertex shader from time and per-puff seeds |
+| Shaders | GLSL 330 sources; model, terrain and dust share one lighting chunk |
 
 ## Threading
 
@@ -120,16 +122,38 @@ for the reasoning and alternatives.
   Shading normals divide height differences by `remap'(n)` to get world slopes.
 - **Flat patch:** within one radius of the model center the ground is flat and
   rock-free, blending into the dunes over the next 1.2 radii.
-- **Texture units:** 0 model base color, 1 terrain height map, 2 terrain grain.
+- **Texture units:** 0 model base color, 1 terrain height map, 2 terrain grain
+  (the dust samples units 1 and 2 too, via `Terrain::bindTextures()`).
 - **Tuning:** dune/hill amplitudes, rock layers (`kPebbles`, `kBoulders`) and
   sizes are in `TerrainData.cpp`; colors, grain and ripple strength in the
   terrain fragment shader (`Shaders.cpp`).
+
+## Dust Haze
+
+See <a href="../../html/md_docs_adr_0007_simfy_dust_particles.html">ADR 0007</a>.
+
+- **Stateless particles:** 4000 puffs store only random seeds; the vertex
+  shader computes drift, sway and bobbing from `uTime`, wraps them in a box of
+  24 radii around the model (`fract`), lifts them above the terrain by sampling
+  its height map, and billboards them toward the camera. One instanced draw.
+- **Blending:** drawn last, depth-tested without depth writes, premultiplied
+  alpha (`GL_ONE, GL_ONE_MINUS_SRC_ALPHA`). All puffs share one color, so no
+  sorting is needed.
+- **Animation:** `SceneView` requests a new frame after every presented frame
+  (`QQuickWindow::frameSwapped`) while `dustEnabled` is true and the scene is
+  Ready, so SimFy renders continuously; otherwise it renders on demand.
+- **Tuning:** count in `DustParticles.h`; wind, box size, height, size,
+  opacity and color in the dust shaders (`Shaders.cpp`).
 
 ## Known Limitations
 
 - Textures are decoded from PNG and uploaded uncompressed at every launch
   (~55 ms and 33.6 MB of GPU memory for the rover). GPU-compressed BC7
   textures are proposed but deferred: see <a href="../../html/md_docs_adr_0005_simfy_gpu_compressed_textures.html">ADR 0005</a>.
+- SimFy renders continuously while the dust is on (constant GPU/CPU use);
+  set `dustEnabled: false` to render on demand.
+- Dust puffs have hard edges where they cut through the rover or hills (no
+  soft particles: the MSAA scene depth is not available as a texture).
 - No shadows: the rover casts none on the terrain, so it can look like it
   floats slightly. Shadow mapping is the natural next step for the renderer.
 - Terrain generation takes ~140 ms in a Release build but ~400 ms in the

@@ -6,6 +6,7 @@
 #include <renderer/SceneRenderer.h>
 #include <renderer/TerrainData.h>
 
+#include <QQuickWindow>
 #include <QVector3D>
 #include <QtConcurrent/QtConcurrentRun>
 #include <QtMath>
@@ -30,6 +31,8 @@ SceneView::SceneView(QQuickItem *parent)
     m_pitchDeg              = qRadiansToDegrees(std::asin(viewDir.y()));
 
     connect(&m_loader, &QFutureWatcher<ModelDataPtr>::finished, this, &SceneView::onLoadFinished);
+
+    m_clock.start();
 
     // The terrain does not depend on the model (it is sized in model radii),
     // so it is generated in parallel with the model load.
@@ -121,6 +124,33 @@ void SceneView::setCameraPitch(qreal degrees)
     m_pitchDeg = degrees;
     emit cameraPitchChanged();
     update();
+}
+
+void SceneView::setDustEnabled(bool enabled)
+{
+    if (enabled == m_dustEnabled) return;
+    m_dustEnabled = enabled;
+    emit dustEnabledChanged();
+    update(); // also restarts the frame loop (onFrameSwapped)
+}
+
+void SceneView::itemChange(ItemChange change, const ItemChangeData &value)
+{
+    QQuickFramebufferObject::itemChange(change, value);
+    if (change != ItemSceneChange) return;
+
+    disconnect(m_frameSwappedConnection);
+    if (value.window) {
+        // Emitted on the render thread; queued to this (GUI thread) object
+        m_frameSwappedConnection = connect(value.window, &QQuickWindow::frameSwapped, this,
+                                           &SceneView::onFrameSwapped, Qt::QueuedConnection);
+    }
+}
+
+void SceneView::onFrameSwapped()
+{
+    // Keep animating: each presented frame asks for the next one
+    if (m_dustEnabled && m_status == Ready) update();
 }
 
 qreal SceneView::minCameraPitch() const

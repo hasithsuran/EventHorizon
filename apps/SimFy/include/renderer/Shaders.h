@@ -27,5 +27,9 @@ QByteArray modelFragment();
 QByteArray terrainVertex();
 /// Terrain fragment shader: height-map normals, sand/rock shading, detail and edge fog.
 QByteArray terrainFragment();
+/// Dust vertex shader: animates and billboards one instanced particle (see DustParticles).
+QByteArray dustVertex();
+/// Dust fragment shader: soft, wispy, lit dust puff with premultiplied alpha.
+QByteArray dustFragment();
 
 } // namespace EvH::SimFy::Rendering::Shaders

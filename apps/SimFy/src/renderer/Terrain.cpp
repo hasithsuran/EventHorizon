@@ -78,7 +78,7 @@ void Terrain::upload(const TerrainData &data)
     m_detailTex->setWrapMode(QOpenGLTexture::Repeat);
 }
 
-void Terrain::draw(QOpenGLShaderProgram &program, const Placement &placement)
+void Terrain::bindTextures(QOpenGLShaderProgram &program, const Placement &placement)
 {
     program.setUniformValue("uHeightTex", 1);
     program.setUniformValue("uDetailTex", 2);
@@ -92,11 +92,21 @@ void Terrain::draw(QOpenGLShaderProgram &program, const Placement &placement)
 
     m_heightTex->bind(1);
     m_detailTex->bind(2);
+}
+
+void Terrain::releaseTextures()
+{
+    m_detailTex->release(2);
+    m_heightTex->release(1);
+}
+
+void Terrain::draw(QOpenGLShaderProgram &program, const Placement &placement)
+{
+    bindTextures(program, placement);
     m_vao.bind();
     glDrawElements(GL_TRIANGLES, m_indexCount, GL_UNSIGNED_INT, nullptr);
     m_vao.release();
-    m_detailTex->release(2);
-    m_heightTex->release(1);
+    releaseTextures();
 }
 
 } // namespace EvH::SimFy::Rendering
