@@ -37,10 +37,10 @@ Q_IMPORT_QML_PLUGIN(EvH_MasterControl_UIPlugin)
 int main(int argc, char *argv[])
 {
     QGuiApplication app(argc, argv);
-    QCoreApplication::setApplicationVersion(QStringLiteral(XECU_MCM_VERSION));
+    QCoreApplication::setApplicationVersion(QStringLiteral(EVENTHORIZON_MCM_VERSION));
 
     QCommandLineParser parser;
-    parser.setApplicationDescription(QStringLiteral("xECU-pro master control module"));
+    parser.setApplicationDescription(QStringLiteral("EventHorizon master control module"));
     parser.addHelpOption();
     parser.addVersionOption();
     const QCommandLineOption canOption(
@@ -59,7 +59,7 @@ int main(int argc, char *argv[])
     engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
     engine.setInitialProperties({
         {QStringLiteral("panel"), QVariant::fromValue(&panel)},
-        {QStringLiteral("buildDate"), QStringLiteral(XECU_MCM_BUILD_DATE)},
+        {QStringLiteral("buildDate"), QStringLiteral(EVENTHORIZON_MCM_BUILD_DATE)},
     });
     engine.load(QUrl(QStringLiteral("qrc:/qt/qml/EvH/MasterControl/Main.qml")));
     if (engine.rootObjects().isEmpty()) return EXIT_FAILURE;

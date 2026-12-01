@@ -2,8 +2,8 @@
 # Project
 #---------------------------------------------------------------------------
 PROJECT_NAME           = "@PROJECT_NAME@"
-PROJECT_NUMBER         = "@PROJECT_VERSION@"
-PROJECT_BRIEF          = "Central Domain Controller (xECU-pro component)"
+PROJECT_NUMBER         = "@CMAKE_PROJECT_VERSION@"
+PROJECT_BRIEF          = "Central Domain Controller (EventHorizon component)"
 OUTPUT_DIRECTORY       = @COMPONENT_OUTPUT_DIR@
 
 #---------------------------------------------------------------------------

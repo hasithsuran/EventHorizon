@@ -1,8 +1,8 @@
-# xECU-pro Architecture
+# EventHorizon Architecture
 
 ## Overview
 
-xECU-pro is a modular automotive ECU simulation platform. It consists of a 3D world simulator
+EventHorizon is an Autonomous space rover SIL (Software In the Loop) simulation platform. It consists of a 3D world simulator
 (SimFy), a master control module, a component configurator, and a set of core communication
 services.
 
@@ -45,7 +45,7 @@ services.
 
 ## Space Rover Reference — Curiosity (Mars Science Laboratory)
 
-xECU-pro's rover simulation is modelled on NASA's Curiosity rover. The control units below
+EventHorizon's rover simulation is modelled on NASA's Curiosity rover. The control units below
 map directly to simulated subsystems in SimFy and master-control-module.
 
 ### Main Computers
@@ -83,7 +83,7 @@ map directly to simulated subsystems in SimFy and master-control-module.
 
 ### Simulated Subsystems for SIL Testing
 
-The following Curiosity subsystems are the most relevant for xECU-pro SIL simulation:
+The following Curiosity subsystems are the most relevant for EventHorizon SIL simulation:
 
 | Subsystem | Simulation Role |
 |-----------|----------------|

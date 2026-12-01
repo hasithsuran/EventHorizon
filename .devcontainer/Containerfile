@@ -145,6 +145,14 @@ RUN apt-get update && apt-get install -y \
     graphviz \
     doxygen-latex
 
+# compositor navigation bar: Qt Quick Controls (AbstractButton, IconImage) and
+# the Adwaita icon theme its placeholder icons come from (SVG symbolic icons,
+# loaded through Qt's SVG icon engine from qt6-svg-dev above).
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    qml6-module-qtquick-controls \
+    adwaita-icon-theme \
+    && rm -rf /var/lib/apt/lists/*
+
 ENV CMAKE_PREFIX_PATH=/usr/local:$CMAKE_PREFIX_PATH
 ENV LD_LIBRARY_PATH=/usr/local/lib:$LD_LIBRARY_PATH
 

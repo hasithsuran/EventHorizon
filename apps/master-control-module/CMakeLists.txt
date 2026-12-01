@@ -1,4 +1,4 @@
-project(master-control-module VERSION 1.0.0)
+project(master-control-module)
 
 # Qt 6.4 is the oldest supported version (Debian 12 dev container)
 find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Qml Quick)
@@ -45,11 +45,11 @@ target_include_directories(${PROJECT_NAME} PRIVATE
 )
 
 # Build date in UTC; honours SOURCE_DATE_EPOCH for reproducible builds
-string(TIMESTAMP XECU_MCM_BUILD_DATE "%Y-%m-%d" UTC)
+string(TIMESTAMP EVENTHORIZON_MCM_BUILD_DATE "%Y-%m-%d" UTC)
 
 target_compile_definitions(${PROJECT_NAME} PRIVATE
-    XECU_MCM_VERSION="${PROJECT_VERSION}"
-    XECU_MCM_BUILD_DATE="${XECU_MCM_BUILD_DATE}"
+    EVENTHORIZON_MCM_VERSION="${CMAKE_PROJECT_VERSION}"
+    EVENTHORIZON_MCM_BUILD_DATE="${EVENTHORIZON_MCM_BUILD_DATE}"
     QT_NO_CAST_FROM_ASCII
 )
 
@@ -61,5 +61,5 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     master-control-module-uiplugin
 )
 
-# Builds target master-control-module-docs (see cmake/XecuDocs.cmake)
-xecu_add_component_docs(${PROJECT_NAME})
+# Builds target master-control-module-docs (see cmake/DocsGenerator.cmake)
+add_component_docs(${PROJECT_NAME})

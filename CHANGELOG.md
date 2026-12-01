@@ -10,6 +10,10 @@ Design decisions behind these changes are recorded in [docs/adr](docs/adr/README
 
 ### Added
 
+- compositor: Android-style (Material 3) navigation bar along the bottom of the
+  window with Home, 3D World, Instrumentation, Simulation and Settings. Only
+  the selection changes for now; views per destination come later. Icons are
+  placeholders from the Adwaita icon theme.
 - SimFy: directional sun with shadow-mapped shadows — the rover shades itself
   and the ground, hills shade everything, and the dust haze casts soft moving
   shade (and darkens in the rover's shadow). `SceneView.sunAzimuth` /

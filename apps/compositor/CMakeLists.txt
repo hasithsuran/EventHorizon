@@ -1,4 +1,4 @@
-project(compositor VERSION 1.0.0)
+project(compositor)
 
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick WaylandCompositor)
 
@@ -14,7 +14,10 @@ add_executable(${PROJECT_NAME}
 
 qt_add_resources(${PROJECT_NAME} "compositor_qml"
     PREFIX "/"
-    FILES qml/main.qml
+    FILES
+        qml/main.qml
+        qml/NavigationBar.qml
+        qml/NavigationBarItem.qml
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE
@@ -32,10 +35,10 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 
 # The compositor launches the client apps from their build locations
 target_compile_definitions(${PROJECT_NAME} PRIVATE
-    XECU_MCM_EXECUTABLE="$<TARGET_FILE:master-control-module>"
-    XECU_SIMFY_EXECUTABLE="$<TARGET_FILE:SimFy>"
+    EVENTHORIZON_MCM_EXECUTABLE="$<TARGET_FILE:master-control-module>"
+    EVENTHORIZON_SIMFY_EXECUTABLE="$<TARGET_FILE:SimFy>"
 )
 add_dependencies(${PROJECT_NAME} master-control-module SimFy)
 
-# Builds target compositor-docs (see cmake/XecuDocs.cmake)
-xecu_add_component_docs(${PROJECT_NAME})
+# Builds target compositor-docs (see cmake/DocsGenerator.cmake)
+add_component_docs(${PROJECT_NAME})

@@ -1,4 +1,4 @@
-# xECU-pro — Dev Environment Setup
+# EventHorizon — Dev Environment Setup
 
 ## Prerequisites
 
@@ -107,7 +107,7 @@ cmake --build build
 
 **Inside container — start the CAN reader:**
 ```bash
-./build/xecu-pro
+./build/apps/master-control-module/master-control-module
 ```
 
 Expected output:

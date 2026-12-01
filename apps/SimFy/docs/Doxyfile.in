@@ -2,8 +2,8 @@
 # Project
 #---------------------------------------------------------------------------
 PROJECT_NAME           = "@PROJECT_NAME@"
-PROJECT_NUMBER         = "@PROJECT_VERSION@"
-PROJECT_BRIEF          = "3D world and vehicle model rendering (xECU-pro component)"
+PROJECT_NUMBER         = "@CMAKE_PROJECT_VERSION@"
+PROJECT_BRIEF          = "3D world and space vehicle renderer and simulator"
 OUTPUT_DIRECTORY       = @COMPONENT_OUTPUT_DIR@
 
 #---------------------------------------------------------------------------

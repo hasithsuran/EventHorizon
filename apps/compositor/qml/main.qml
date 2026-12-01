@@ -1,10 +1,12 @@
 // Copyright (c) 2026 Don Hasitha Suran Mahawithana
 // SPDX-License-Identifier: MIT
 
-// xECU-pro compositor scene.
+// EventHorizon compositor scene.
 //
-// Tiles client windows by their xdg app_id (Qt uses the executable name):
-//   master-control-module -> left column, full height
+// A Material 3 navigation bar (NavigationBar.qml) runs along the bottom.
+// Above it, client windows are tiled by their xdg app_id (Qt uses the
+// executable name):
+//   master-control-module -> left column, full height above the bar
 //   SimFy                 -> fills the remaining space
 //   anything else         -> floats at the top-left corner
 // Tiled clients are re-configured whenever the compositor window is resized.
@@ -40,14 +42,14 @@ WaylandCompositor {
             width: 1600
             height: 720
             visible: true
-            title: "xECU-pro"
+            title: "EventHorizon"
             color: "#0d0f12"
 
             Item {
                 id: mcmSlot
                 anchors.left: parent.left
                 anchors.top: parent.top
-                anchors.bottom: parent.bottom
+                anchors.bottom: navigationBar.top
                 width: compositor.mcmWidth
                 clip: true
 
@@ -59,11 +61,18 @@ WaylandCompositor {
                 anchors.left: mcmSlot.right
                 anchors.right: parent.right
                 anchors.top: parent.top
-                anchors.bottom: parent.bottom
+                anchors.bottom: navigationBar.top
                 clip: true
 
                 onWidthChanged: compositor.configureTiles()
                 onHeightChanged: compositor.configureTiles()
+            }
+
+            NavigationBar {
+                id: navigationBar
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
             }
 
             Item {

@@ -3,7 +3,7 @@
 
 /**
  * @file main.cpp
- * @brief xECU-pro compositor entry point.
+ * @brief EventHorizon compositor entry point.
  *
  * Starts a nested Wayland compositor (a window on the current X11/Wayland
  * desktop) and launches master-control-module and SimFy as its clients,
@@ -14,23 +14,43 @@
 #include <QDir>
 #include <QFile>
 #include <QGuiApplication>
+#include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QScreen>
+#include <QStandardPaths>
 #include <unistd.h>
 
 #include <AppLauncher.h>
 namespace {
 
 /// Wayland socket the compositor listens on; clients receive it via WAYLAND_DISPLAY.
-constexpr auto kSocketName = "xecu-wayland-0";
+constexpr auto kSocketName = "eventhorizon-wayland-0";
+
+/**
+ * Makes the Adwaita icon theme (the navigation bar's placeholder icons)
+ * available. Without a desktop environment (dev container, offscreen) Qt has
+ * no icon theme and only searches ":/icons", so add the standard XDG icon
+ * directories (e.g. /usr/share/icons) and select the theme explicitly.
+ */
+void setupIconTheme()
+{
+    QStringList       paths = QIcon::themeSearchPaths();
+    const QStringList xdgIconDirs
+        = QStandardPaths::locateAll(QStandardPaths::GenericDataLocation, QStringLiteral("icons"),
+                                    QStandardPaths::LocateDirectory);
+    for (const QString &dir : xdgIconDirs)
+        if (!paths.contains(dir)) paths << dir;
+    QIcon::setThemeSearchPaths(paths);
+    QIcon::setThemeName(QStringLiteral("Adwaita"));
+}
 
 /// Wayland sockets live in XDG_RUNTIME_DIR, which containers often leave unset.
 void ensureRuntimeDir()
 {
     if (qEnvironmentVariableIsSet("XDG_RUNTIME_DIR")) return;
 
-    const QString dir = QDir::tempPath() + "/xecu-runtime-" + QString::number(getuid());
+    const QString dir = QDir::tempPath() + "/eventhorizon-runtime-" + QString::number(getuid());
     QDir().mkpath(dir);
     QFile::setPermissions(dir, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
     qputenv("XDG_RUNTIME_DIR", dir.toLocal8Bit());
@@ -54,6 +74,8 @@ int main(int argc, char *argv[])
 
     QGuiApplication app(argc, argv);
 
+    setupIconTheme();
+
     // Scale of the desktop the compositor window lives on (Xft.dpi,
     // QT_SCALE_FACTOR, ...). Clients render at this scale, and the QML scene
     // uses it to send window sizes in device pixels.
@@ -67,18 +89,18 @@ int main(int argc, char *argv[])
 
     AppLauncher launcher(kSocketName, scaleFactor);
 
-#ifndef XECU_MCM_EXECUTABLE
-    static_assert(false, "XECU_MCM_EXECUTABLE not defined — Please check "
+#ifndef EVENTHORIZON_MCM_EXECUTABLE
+    static_assert(false, "EVENTHORIZON_MCM_EXECUTABLE not defined — Please check "
                          "compile definitions in CMakeLists.txt");
 #endif
 
-    launcher.launch(XECU_MCM_EXECUTABLE);
-#ifndef XECU_SIMFY_EXECUTABLE
-    static_assert(false, "XECU_SIMFY_EXECUTABLE not defined — Please check "
+    launcher.launch(EVENTHORIZON_MCM_EXECUTABLE);
+#ifndef EVENTHORIZON_SIMFY_EXECUTABLE
+    static_assert(false, "EVENTHORIZON_SIMFY_EXECUTABLE not defined — Please check "
                          "compile definitions in CMakeLists.txt");
 #endif
 
-    launcher.launch(XECU_SIMFY_EXECUTABLE);
+    launcher.launch(EVENTHORIZON_SIMFY_EXECUTABLE);
 
     return app.exec();
 }
