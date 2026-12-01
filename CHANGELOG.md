@@ -10,10 +10,16 @@ Design decisions behind these changes are recorded in [docs/adr](docs/adr/README
 
 ### Added
 
+- compositor: home screen, the view the compositor now starts on. **New
+  Simulation** asks for a project template (only "Mars Space Rover" for now)
+  and a name, and creates `~/EventHorizon/Projects/<name>/<name>.ehproj`.
+  Recently created or opened projects are listed on the right; click one to
+  open it. Opening a project switches to the Simulation view, which now holds
+  the master-control-module and SimFy windows. 3D World, Instrumentation and
+  Settings show a placeholder.
 - compositor: Android-style (Material 3) navigation bar along the bottom of the
-  window with Home, 3D World, Instrumentation, Simulation and Settings. Only
-  the selection changes for now; views per destination come later. Icons are
-  placeholders from the Adwaita icon theme.
+  window with Home, 3D World, Instrumentation, Simulation and Settings. Icons
+  are placeholders from the Adwaita icon theme.
 - SimFy: directional sun with shadow-mapped shadows — the rover shades itself
   and the ground, hills shade everything, and the dust haze casts soft moving
   shade (and darkens in the rover's shadow). `SceneView.sunAzimuth` /

@@ -1,6 +1,6 @@
 project(compositor)
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick WaylandCompositor)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 WaylandCompositor)
 
 set(CMAKE_AUTOMOC ON)
 
@@ -15,9 +15,16 @@ add_executable(${PROJECT_NAME}
 qt_add_resources(${PROJECT_NAME} "compositor_qml"
     PREFIX "/"
     FILES
+        qml/qmldir
         qml/main.qml
+        qml/Theme.qml
         qml/NavigationBar.qml
         qml/NavigationBarItem.qml
+        qml/M3Button.qml
+        qml/HomeView.qml
+        qml/RecentProjectItem.qml
+        qml/NewProjectDialog.qml
+        qml/PlaceholderView.qml
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE
@@ -30,6 +37,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     Qt6::Gui
     Qt6::Qml
     Qt6::Quick
+    Qt6::QuickControls2
     Qt6::WaylandCompositor
 )
 

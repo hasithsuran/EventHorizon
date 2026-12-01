@@ -1,0 +1,8 @@
+singleton Theme 1.0 Theme.qml
+NavigationBar 1.0 NavigationBar.qml
+NavigationBarItem 1.0 NavigationBarItem.qml
+M3Button 1.0 M3Button.qml
+HomeView 1.0 HomeView.qml
+RecentProjectItem 1.0 RecentProjectItem.qml
+NewProjectDialog 1.0 NewProjectDialog.qml
+PlaceholderView 1.0 PlaceholderView.qml

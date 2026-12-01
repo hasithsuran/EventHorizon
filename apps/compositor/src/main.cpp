@@ -7,7 +7,8 @@
  *
  * Starts a nested Wayland compositor (a window on the current X11/Wayland
  * desktop) and launches master-control-module and SimFy as its clients,
- * tiled side by side.
+ * tiled side by side in the Simulation view. The window opens on the home
+ * screen (new project / recent projects).
  * TODO: More individual apps to be added later so the tiling could change in the future.
  */
 
@@ -17,11 +18,14 @@
 #include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QQuickStyle>
 #include <QScreen>
 #include <QStandardPaths>
 #include <unistd.h>
 
 #include <AppLauncher.h>
+#include <ProjectManager.h>
+
 namespace {
 
 /// Wayland socket the compositor listens on; clients receive it via WAYLAND_DISPLAY.
@@ -73,8 +77,14 @@ int main(int argc, char *argv[])
     ensureRuntimeDir();
 
     QGuiApplication app(argc, argv);
+    // QSettings location (recent projects): ~/.config/EventHorizon/compositor.conf on Linux
+    QCoreApplication::setOrganizationName(QStringLiteral("EventHorizon"));
 
     setupIconTheme();
+    // Qt Quick Controls in the compositor's own UI (dialogs, text fields, ...)
+    QQuickStyle::setStyle(QStringLiteral("Material"));
+
+    ProjectManager projectManager(ProjectManager::defaultProjectsRoot());
 
     // Scale of the desktop the compositor window lives on (Xft.dpi,
     // QT_SCALE_FACTOR, ...). Clients render at this scale, and the QML scene
@@ -84,6 +94,7 @@ int main(int argc, char *argv[])
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("compositorSocket", QString(kSocketName));
     engine.rootContext()->setContextProperty("clientScaleFactor", scaleFactor);
+    engine.rootContext()->setContextProperty("projectManager", &projectManager);
     engine.load(QUrl(QStringLiteral("qrc:/qml/main.qml")));
     if (engine.rootObjects().isEmpty()) return 1;
 
