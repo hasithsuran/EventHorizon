@@ -1,4 +1,4 @@
-# xECU-pro
+# EventHorizon
 
 ---
 
@@ -79,18 +79,39 @@ whitespace rules (spaces, LF line endings, final newline) for all other files.
 
 ---
 
+## Versioning
+
+EventHorizon follows [Semantic Versioning](https://semver.org) and is in initial development
+(0.x): minor releases may contain breaking changes, patch releases contain fixes only. All apps
+share one version, set only in the root [`CMakeLists.txt`](CMakeLists.txt):
+
+```cmake
+project(EventHorizon VERSION 0.1.0 LANGUAGES CXX)
+```
+
+To release:
+
+1. Set the new version on that line.
+2. In [CHANGELOG.md](CHANGELOG.md), move the `[Unreleased]` entries under `[X.Y.Z] - YYYY-MM-DD`.
+3. Commit, then tag the commit `vX.Y.Z`.
+
+1.0.0 will be declared once the CAN protocol and the Python rover API are stable. The reasoning
+is in [ADR 0009](docs/adr/0009-semantic-versioning.md).
+
+---
+
 ## CAN Protocol
 
 All communication uses a simple register-based protocol over SocketCAN.
 
 ### CAN IDs
 
-| CAN ID  | Direction      | Purpose                        |
-|---------|----------------|--------------------------------|
-| `0x100` | host → xECU    | Write register                 |
-| `0x101` | host → xECU    | Read register request          |
-| `0x102` | xECU → host    | Read register response         |
-| `0x200` | xECU → host    | Switch state broadcast         |
+| CAN ID  | Direction           | Purpose                        |
+|---------|---------------------|--------------------------------|
+| `0x100` | host → EventHorizon | Write register                 |
+| `0x101` | host → EventHorizon | Read register request          |
+| `0x102` | EventHorizon → host | Read register response         |
+| `0x200` | EventHorizon → host | Switch state broadcast         |
 
 ### Message Format
 

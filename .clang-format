@@ -1,4 +1,4 @@
-# xECU-pro code style (clang-format 16).
+# EventHorizon code style (clang-format 16).
 # WebKit/Qt-like: 4-space indent, braces on their own line for classes and
 # functions, same line for control statements, leading-comma initializers.
 ---

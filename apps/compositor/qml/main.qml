@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Don Hasitha Suran Mahawithana
 // SPDX-License-Identifier: MIT
 
-// xECU-pro compositor scene.
+// EventHorizon compositor scene.
 //
 // Tiles client windows by their xdg app_id (Qt uses the executable name):
 //   master-control-module -> left column, full height
@@ -40,7 +40,7 @@ WaylandCompositor {
             width: 1600
             height: 720
             visible: true
-            title: "xECU-pro"
+            title: "EventHorizon"
             color: "#0d0f12"
 
             Item {

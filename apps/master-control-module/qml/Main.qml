@@ -32,7 +32,7 @@ Window {
     maximumWidth: 280
     height: 680
     visible: true
-    title: "xECU-pro"
+    title: "Master Control Module"
     color: "#232323"
 
     component PanelLabel: Text {
@@ -136,7 +136,7 @@ Window {
 
             FooterText {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: qsTr("xECU-pro  v%1\nBuild %2").arg(Qt.application.version).arg(root.buildDate)
+                text: qsTr("Master Control Module  v%1\nBuild %2").arg(Qt.application.version).arg(root.buildDate)
             }
         }
     }

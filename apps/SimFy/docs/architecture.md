@@ -1,10 +1,10 @@
 # SimFy
 
-<a href="../../html/index.html">&larr; Back to xECU-pro overview</a>
+<a href="../../html/index.html">&larr; Back to EventHorizon overview</a>
 
 ## Overview
 
-SimFy is the xECU-pro 3D world simulator. It is a Qt Quick (QML) application
+SimFy is the EventHorizon 3D world simulator. It is a Qt Quick (QML) application
 whose scene is drawn by a custom C++ item, `SceneView`, rendering the vehicle
 model (`assets/space_rover.glb`, loaded with [Assimp](https://github.com/assimp/assimp))
 with raw OpenGL 3.3 core, standing on procedurally generated Mars terrain
@@ -202,4 +202,4 @@ See <a href="../../html/md_docs_adr_0008_simfy_sun_shadow_mapping.html">ADR 0008
 
 ## See Also
 
-- <a href="../../html/index.html">xECU-pro system architecture</a>
+- <a href="../../html/index.html">EventHorizon system architecture</a>

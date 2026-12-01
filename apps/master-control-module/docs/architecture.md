@@ -1,10 +1,10 @@
 # Master Control Module
 
-<a href="../../html/index.html">&larr; Back to xECU-pro overview</a>
+<a href="../../html/index.html">&larr; Back to EventHorizon overview</a>
 
 ## Overview
 
-The master control module is xECU-pro's Central Domain Controller (CDC). It
+The master control module is EventHorizon's Central Domain Controller (CDC). It
 owns the ECU register space, exchanges register traffic with other nodes over
 SocketCAN (`vcan0` by default), and provides a Qt Quick (QML) control panel for
 driving and observing the register state.
@@ -97,4 +97,4 @@ choices:
 
 ## See Also
 
-- <a href="../../html/index.html">xECU-pro system architecture</a>
+- <a href="../../html/index.html">EventHorizon system architecture</a>

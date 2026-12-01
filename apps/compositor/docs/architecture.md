@@ -1,14 +1,14 @@
 # Compositor
 
-<a href="../../html/index.html">&larr; Back to xECU-pro overview</a>
+<a href="../../html/index.html">&larr; Back to EventHorizon overview</a>
 
 ## Overview
 
-The compositor combines the xECU-pro Qt Quick apps (master-control-module and
+The compositor combines the EventHorizon Qt Quick apps (master-control-module and
 SimFy) into one window. It is a
 nested Wayland compositor built with Qt Wayland Compositor (QML scene, C++
 host): it opens a normal window on the current desktop, creates its own
-Wayland socket (`xecu-wayland-0`) and launches each app as a Wayland client.
+Wayland socket (`eventhorizon-wayland-0`) and launches each app as a Wayland client.
 
 The apps themselves are unchanged; they are separate processes that render
 through Wayland instead of X11.
@@ -62,8 +62,8 @@ clients the same size as their tiles, the compositor:
   `Failed to initialize EGL display` and clients use shared-memory buffers.
   This is expected in the dev container and does not affect output.
 - Any other Wayland client can be started manually against the socket:
-  `WAYLAND_DISPLAY=xecu-wayland-0 QT_QPA_PLATFORM=wayland <app>`
+  `WAYLAND_DISPLAY=eventhorizon-wayland-0 QT_QPA_PLATFORM=wayland <app>`
 
 ## See Also
 
-- <a href="../../html/index.html">xECU-pro system architecture</a>
+- <a href="../../html/index.html">EventHorizon system architecture</a>

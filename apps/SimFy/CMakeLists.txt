@@ -1,4 +1,4 @@
-project(SimFy VERSION 1.0.0)
+project(SimFy)
 
 # Qt 6.4 is the oldest supported version (Debian 12 dev container)
 find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Concurrent OpenGL Qml Quick)
@@ -64,5 +64,5 @@ add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
     VERBATIM
 )
 
-# Builds target SimFy-docs (see cmake/XecuDocs.cmake)
-xecu_add_component_docs(${PROJECT_NAME})
+# Builds target SimFy-docs (see cmake/DocsGenerator.cmake)
+add_component_docs(${PROJECT_NAME})

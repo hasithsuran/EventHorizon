@@ -20,7 +20,7 @@ USE_MDFILE_AS_MAINPAGE = @CMAKE_SOURCE_DIR@/docs/overview.md
 #---------------------------------------------------------------------------
 # Cross-references to component docs
 #---------------------------------------------------------------------------
-TAGFILES               = @XECU_DOC_TAGFILES@
+TAGFILES               = @COMPONENT_DOC_TAGFILES@
 ALLEXTERNALS           = NO
 EXTERNAL_PAGES         = NO
 

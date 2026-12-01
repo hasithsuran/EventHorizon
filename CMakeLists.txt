@@ -1,25 +1,25 @@
 cmake_minimum_required(VERSION 3.20)
-project(xECU-pro VERSION 1.0.0 LANGUAGES CXX)
+project(EventHorizon VERSION 0.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-include(${CMAKE_SOURCE_DIR}/cmake/XecuFormat.cmake)
+include(${CMAKE_SOURCE_DIR}/cmake/SourceFormatter.cmake)
 
 # Doxygen must be found before the subdirectories so components can
-# register their own docs targets via xecu_add_component_docs().
+# register their own docs targets via add_component_docs().
 find_package(Doxygen OPTIONAL_COMPONENTS dot)
 set(DOXYGEN_OUTPUT_DIR ${CMAKE_BINARY_DIR}/docs)
-include(${CMAKE_SOURCE_DIR}/cmake/XecuDocs.cmake)
+include(${CMAKE_SOURCE_DIR}/cmake/DocsGenerator.cmake)
 
 add_subdirectory(apps)
 add_subdirectory(services)
 
 if(DOXYGEN_FOUND)
     # Collect component tag files so the root pages link into component docs
-    get_property(XECU_DOC_TARGETS  GLOBAL PROPERTY XECU_DOC_TARGETS)
-    get_property(XECU_DOC_TAGFILES GLOBAL PROPERTY XECU_DOC_TAGFILES)
-    list(JOIN XECU_DOC_TAGFILES " " XECU_DOC_TAGFILES)
+    get_property(COMPONENT_DOC_TARGETS  GLOBAL PROPERTY COMPONENT_DOC_TARGETS)
+    get_property(COMPONENT_DOC_TAGFILES GLOBAL PROPERTY COMPONENT_DOC_TAGFILES)
+    list(JOIN COMPONENT_DOC_TAGFILES " " COMPONENT_DOC_TAGFILES)
 
     configure_file(
         ${CMAKE_SOURCE_DIR}/Doxyfile.in
@@ -30,11 +30,11 @@ if(DOXYGEN_FOUND)
     add_custom_target(docs
         COMMAND ${DOXYGEN_EXECUTABLE} ${CMAKE_BINARY_DIR}/Doxyfile
         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-        COMMENT "Generating xECU-pro documentation"
+        COMMENT "Generating EventHorizon documentation"
         VERBATIM
     )
-    if(XECU_DOC_TARGETS)
-        add_dependencies(docs ${XECU_DOC_TARGETS})
+    if(COMPONENT_DOC_TARGETS)
+        add_dependencies(docs ${COMPONENT_DOC_TARGETS})
     endif()
 
     # Serve the whole docs tree so relative links between components work

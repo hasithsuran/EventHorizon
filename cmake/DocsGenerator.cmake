@@ -10,11 +10,11 @@
 # in the root pages auto-link into the component docs. Page-level navigation
 # between the sites uses relative HTML links based on the layout above.
 
-# xecu_add_component_docs(<component>)
+# add_component_docs(<component>)
 #
 # Expects <current source dir>/docs/Doxyfile.in. Creates the target
 # <component>-docs and registers its tag file with the root `docs` target.
-function(xecu_add_component_docs COMPONENT)
+function(add_component_docs COMPONENT)
     if(NOT DOXYGEN_FOUND)
         return()
     endif()
@@ -40,7 +40,7 @@ function(xecu_add_component_docs COMPONENT)
     )
 
     # Tag file entry format: <tagfile>=<html location relative to root html/>
-    set_property(GLOBAL APPEND PROPERTY XECU_DOC_TARGETS ${COMPONENT}-docs)
-    set_property(GLOBAL APPEND PROPERTY XECU_DOC_TAGFILES
+    set_property(GLOBAL APPEND PROPERTY COMPONENT_DOC_TARGETS ${COMPONENT}-docs)
+    set_property(GLOBAL APPEND PROPERTY COMPONENT_DOC_TAGFILES
         "${COMPONENT_TAGFILE}=../${COMPONENT}/html")
 endfunction()
