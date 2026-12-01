@@ -14,9 +14,11 @@
 #include <QDir>
 #include <QFile>
 #include <QGuiApplication>
+#include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QScreen>
+#include <QStandardPaths>
 #include <unistd.h>
 
 #include <AppLauncher.h>
@@ -24,6 +26,24 @@ namespace {
 
 /// Wayland socket the compositor listens on; clients receive it via WAYLAND_DISPLAY.
 constexpr auto kSocketName = "eventhorizon-wayland-0";
+
+/**
+ * Makes the Adwaita icon theme (the navigation bar's placeholder icons)
+ * available. Without a desktop environment (dev container, offscreen) Qt has
+ * no icon theme and only searches ":/icons", so add the standard XDG icon
+ * directories (e.g. /usr/share/icons) and select the theme explicitly.
+ */
+void setupIconTheme()
+{
+    QStringList       paths = QIcon::themeSearchPaths();
+    const QStringList xdgIconDirs
+        = QStandardPaths::locateAll(QStandardPaths::GenericDataLocation, QStringLiteral("icons"),
+                                    QStandardPaths::LocateDirectory);
+    for (const QString &dir : xdgIconDirs)
+        if (!paths.contains(dir)) paths << dir;
+    QIcon::setThemeSearchPaths(paths);
+    QIcon::setThemeName(QStringLiteral("Adwaita"));
+}
 
 /// Wayland sockets live in XDG_RUNTIME_DIR, which containers often leave unset.
 void ensureRuntimeDir()
@@ -53,6 +73,8 @@ int main(int argc, char *argv[])
     ensureRuntimeDir();
 
     QGuiApplication app(argc, argv);
+
+    setupIconTheme();
 
     // Scale of the desktop the compositor window lives on (Xft.dpi,
     // QT_SCALE_FACTOR, ...). Clients render at this scale, and the QML scene

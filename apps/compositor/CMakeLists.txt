@@ -14,7 +14,10 @@ add_executable(${PROJECT_NAME}
 
 qt_add_resources(${PROJECT_NAME} "compositor_qml"
     PREFIX "/"
-    FILES qml/main.qml
+    FILES
+        qml/main.qml
+        qml/NavigationBar.qml
+        qml/NavigationBarItem.qml
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE
