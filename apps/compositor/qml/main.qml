@@ -4,8 +4,13 @@
 // EventHorizon compositor scene.
 //
 // A Material 3 navigation bar (NavigationBar.qml) runs along the bottom.
-// Above it, client windows are tiled by their xdg app_id (Qt uses the
-// executable name):
+// Above it, the view for the selected destination:
+//   Home       -> HomeView (new project / recent projects); shown at start-up
+//   Simulation -> the tiled client windows (below)
+//   others     -> PlaceholderView until they get real views
+//
+// In the Simulation view, client windows are tiled by their xdg app_id (Qt
+// uses the executable name):
 //   master-control-module -> left column, full height above the bar
 //   SimFy                 -> fills the remaining space
 //   anything else         -> floats at the top-left corner
@@ -18,6 +23,7 @@
 
 import QtQuick
 import QtQuick.Window
+import QtQuick.Controls.Material
 import QtWayland.Compositor
 import QtWayland.Compositor.XdgShell
 
@@ -42,30 +48,66 @@ WaylandCompositor {
             width: 1600
             height: 720
             visible: true
-            title: "EventHorizon"
+            title: projectManager.currentProjectName === ""
+                   ? "EventHorizon"
+                   : projectManager.currentProjectName + " — EventHorizon"
             color: "#0d0f12"
 
+            // Style for the Qt Quick Controls used by the compositor's own UI
+            Material.theme: Material.Dark
+            Material.accent: Theme.colorPrimary
+
             Item {
-                id: mcmSlot
+                id: contentArea
                 anchors.left: parent.left
-                anchors.top: parent.top
-                anchors.bottom: navigationBar.top
-                width: compositor.mcmWidth
-                clip: true
-
-                onHeightChanged: compositor.configureTiles()
-            }
-
-            Item {
-                id: simSlot
-                anchors.left: mcmSlot.right
                 anchors.right: parent.right
                 anchors.top: parent.top
                 anchors.bottom: navigationBar.top
-                clip: true
 
-                onWidthChanged: compositor.configureTiles()
-                onHeightChanged: compositor.configureTiles()
+                HomeView {
+                    anchors.fill: parent
+                    visible: navigationBar.currentId === "home"
+                    onProjectOpened: navigationBar.select("simulation")
+                }
+
+                // Hidden clients get no frame callbacks, so they stop rendering
+                // while another view is shown.
+                Item {
+                    id: simulationView
+                    anchors.fill: parent
+                    visible: navigationBar.currentId === "simulation"
+
+                    Item {
+                        id: mcmSlot
+                        anchors.left: parent.left
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        width: compositor.mcmWidth
+                        clip: true
+
+                        onHeightChanged: compositor.configureTiles()
+                    }
+
+                    Item {
+                        id: simSlot
+                        anchors.left: mcmSlot.right
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        clip: true
+
+                        onWidthChanged: compositor.configureTiles()
+                        onHeightChanged: compositor.configureTiles()
+                    }
+                }
+
+                PlaceholderView {
+                    anchors.fill: parent
+                    visible: navigationBar.currentId !== "home"
+                             && navigationBar.currentId !== "simulation"
+                    title: navigationBar.currentDestination.label
+                    iconName: navigationBar.currentDestination.icon
+                }
             }
 
             NavigationBar {

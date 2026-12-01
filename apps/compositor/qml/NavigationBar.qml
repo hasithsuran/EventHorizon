@@ -5,8 +5,8 @@
 // compositor window. The destinations sit centred in a fixed-width row;
 // `currentIndex` is the selected one (Home at start-up).
 //
-// Selecting a destination only updates `currentIndex` for now; switching the
-// compositor's view per destination comes later.
+// `currentId` is the selected destination's id; main.qml shows the matching
+// view. Use `select(id)` to switch destinations from code.
 //
 // Icons are placeholders from the Adwaita icon theme (symbolic, monochrome);
 // replace `icon` in `destinations` with custom ones (e.g. "qrc:/icons/home.svg"
@@ -20,24 +20,24 @@ Rectangle {
     property int currentIndex: 0
 
     readonly property var destinations: [
-        { label: qsTr("Home"),            icon: "go-home-symbolic" },
-        { label: qsTr("3D World"),        icon: "web-browser-symbolic" },
-        { label: qsTr("Instrumentation"), icon: "power-profile-performance-symbolic" },
-        { label: qsTr("Simulation"),      icon: "media-playback-start-symbolic" },
-        { label: qsTr("Settings"),        icon: "emblem-system-symbolic" }
+        { id: "home",            label: qsTr("Home"),            icon: "go-home-symbolic" },
+        { id: "world",           label: qsTr("3D World"),        icon: "web-browser-symbolic" },
+        { id: "instrumentation", label: qsTr("Instrumentation"), icon: "power-profile-performance-symbolic" },
+        { id: "simulation",      label: qsTr("Simulation"),      icon: "media-playback-start-symbolic" },
+        { id: "settings",        label: qsTr("Settings"),        icon: "emblem-system-symbolic" }
     ]
 
-    // Material 3 baseline dark scheme. Named colorXxx rather than after the M3
-    // roles: QML reads any property called on<Upper>... ("onSurface") as a
-    // signal handler.
-    readonly property color colorSurfaceContainer: "#211F26"
-    readonly property color colorSecondaryContainer: "#4A4458"
-    readonly property color colorOnSecondaryContainer: "#E8DEF8"
-    readonly property color colorOnSurface: "#E6E0E9"
-    readonly property color colorOnSurfaceVariant: "#CAC4D0"
+    readonly property var currentDestination: destinations[currentIndex]
+    readonly property string currentId: currentDestination.id
+
+    function select(id) {
+        const index = destinations.findIndex(d => d.id === id)
+        if (index >= 0)
+            currentIndex = index
+    }
 
     implicitHeight: 80
-    color: colorSurfaceContainer
+    color: Theme.colorSurfaceContainer
 
     Row {
         anchors.centerIn: parent
@@ -57,10 +57,10 @@ Rectangle {
                 checked: index === bar.currentIndex
                 onClicked: bar.currentIndex = index
 
-                indicatorColor: bar.colorSecondaryContainer
-                activeIconColor: bar.colorOnSecondaryContainer
-                activeLabelColor: bar.colorOnSurface
-                inactiveColor: bar.colorOnSurfaceVariant
+                indicatorColor: Theme.colorSecondaryContainer
+                activeIconColor: Theme.colorOnSecondaryContainer
+                activeLabelColor: Theme.colorOnSurface
+                inactiveColor: Theme.colorOnSurfaceVariant
             }
         }
     }

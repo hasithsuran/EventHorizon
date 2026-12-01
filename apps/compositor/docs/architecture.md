@@ -15,6 +15,11 @@ through Wayland instead of X11.
 
 ## Layout
 
+The window shows one view per navigation-bar destination: **Home** at
+start-up (see [Home screen](#home-screen)), the tiled client windows under
+**Simulation**, and a "coming soon" placeholder for the others. The
+Simulation view:
+
 ```
 ┌──────────────────────── compositor window ─────────────────────────┐
 │ ┌─────────────┐ ┌────────────────────────────────────────────────┐ │
@@ -48,8 +53,11 @@ press show a translucent state layer. The bar is drawn by the compositor
 itself, not by a client, and its buttons never take keyboard focus, so typing
 still goes to the client under the pointer.
 
-Selecting a destination only updates `NavigationBar.currentIndex` (Home at
-start-up); switching views per destination is not implemented yet.
+Each destination has an `id` (`home`, `world`, `instrumentation`,
+`simulation`, `settings`); `main.qml` shows the view matching
+`NavigationBar.currentId`, and `NavigationBar.select(id)` switches from code.
+Clients in the hidden Simulation view receive no frame callbacks, so they stop
+rendering until it is shown again.
 
 The icons are placeholders from the Adwaita icon theme (monochrome "symbolic"
 SVGs, tinted with the scheme's icon colours). Without a desktop environment
@@ -57,6 +65,37 @@ SVGs, tinted with the scheme's icon colours). Without a desktop environment
 `setupIconTheme()` in `src/main.cpp` adds the XDG icon directories
 (`/usr/share/icons`) to the search path and selects Adwaita. To use custom icons, change the `destinations` list in
 `qml/NavigationBar.qml` (and set `icon.source` instead of `icon.name`).
+
+### Home screen
+
+`qml/HomeView.qml` is the default view: a welcome pane with a **New
+Simulation** button on the left, and the recent projects on the right (name,
+project file path, last opened), most recent first. Clicking a recent project
+opens it.
+
+New Simulation opens `qml/NewProjectDialog.qml`: pick a template from the
+dropdown (only "Mars Space Rover" for now) and enter a name. The name is
+validated as you type; Create is enabled once it is valid. Creating or opening
+a project makes it the current one (shown in the window title) and switches to
+the Simulation view. Errors (e.g. a recent project that was deleted) appear
+under the button.
+
+`ProjectManager` (C++, the `projectManager` context property) does the work:
+
+- **Project layout:** `~/EventHorizon/Projects/<name>/<name>.ehproj`, a JSON
+  file with `format: "eventhorizon-project"`, `version: 1`, `name`,
+  `template` (e.g. `mars-rover`) and `created`. Templates add no project
+  content yet.
+- **Names:** 1–64 letters, digits, spaces, `-`, `_` and `.`; no leading dot
+  or space; no existing folder of that name.
+- **Recent projects:** at most 10, stored with QSettings
+  (`~/.config/EventHorizon/compositor.conf` on Linux). Missing projects are
+  dropped on start-up, or when opening them fails.
+
+The compositor's own UI shares the Material 3 dark colours in the
+`qml/Theme.qml` singleton (declared in `qml/qmldir`, which lists every QML
+type in the folder). Qt Quick Controls (dialog, text field, dropdown) use the
+Material style, set in `src/main.cpp`; buttons are the M3 `qml/M3Button.qml`.
 
 ### Display scaling
 
@@ -72,10 +111,17 @@ clients the same size as their tiles, the compositor:
 | Part | Role |
 |------|------|
 | ClientLauncher | Starts each app with `WAYLAND_DISPLAY`, `QT_QPA_PLATFORM=wayland`, the compositor's scale factor and client decorations disabled; kills them on exit |
-| `qml/main.qml` | `WaylandCompositor` scene: output window, xdg-shell, server-side decoration hint and the tiling logic |
-| `qml/NavigationBar.qml` | Bottom navigation bar: destination list, selected index and Material 3 colours |
+| ProjectManager | Creates and opens projects (`.ehproj`), lists templates, keeps the recent-projects list |
+| `qml/main.qml` | `WaylandCompositor` scene: output window, xdg-shell, server-side decoration hint, per-destination views and the tiling logic |
+| `qml/Theme.qml` | Material 3 dark colour scheme shared by the compositor's own UI (singleton) |
+| `qml/NavigationBar.qml` | Bottom navigation bar: destination list and selected destination |
 | `qml/NavigationBarItem.qml` | One destination: icon, active indicator, state layer and label |
-| `src/main.cpp` | Ensures `XDG_RUNTIME_DIR` exists, sets the icon theme, loads the QML scene, launches the clients |
+| `qml/HomeView.qml` | Home screen: New Simulation button and recent projects |
+| `qml/NewProjectDialog.qml` | Template + name dialog for a new project |
+| `qml/RecentProjectItem.qml` | One row of the recent-projects list |
+| `qml/M3Button.qml` | Material 3 filled / text button |
+| `qml/PlaceholderView.qml` | Stand-in for destinations without a view |
+| `src/main.cpp` | Ensures `XDG_RUNTIME_DIR` exists, sets the icon theme and controls style, creates the ProjectManager, loads the QML scene, launches the clients |
 
 ## Notes
 
@@ -86,6 +132,17 @@ clients the same size as their tiles, the compositor:
   This is expected in the dev container and does not affect output.
 - Any other Wayland client can be started manually against the socket:
   `WAYLAND_DISPLAY=eventhorizon-wayland-0 QT_QPA_PLATFORM=wayland <app>`
+
+## Known Limitations
+
+- **TODO: move `qml/Theme.qml` into a shared QML module.** The Material 3
+  colour scheme is only available to the compositor's own UI; master-control-module
+  and SimFy hard-code their own colours, so the apps don't look consistent.
+  Move `Theme.qml` (and reusable controls such as `M3Button.qml`) into a
+  project-wide QML module (e.g. `libs/ui-theme`, built with
+  `qt_add_qml_module` like `master-control-module/ui`) that every app links
+  and imports. That also removes the need for the compositor's hand-written
+  `qml/qmldir`, which exists only to declare the singleton.
 
 ## See Also
 
