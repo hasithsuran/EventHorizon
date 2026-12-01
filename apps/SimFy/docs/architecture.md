@@ -8,28 +8,30 @@ SimFy is the xECU-pro 3D world simulator. It is a Qt Quick (QML) application
 whose scene is drawn by a custom C++ item, `SceneView`, rendering the vehicle
 model (`assets/space_rover.glb`, loaded with [Assimp](https://github.com/assimp/assimp))
 with raw OpenGL 3.3 core, standing on procedurally generated Mars terrain
-in a drifting dust haze.
+in a drifting dust haze, lit by a directional sun with shadow-mapped shadows.
 `main()` forces Qt Quick onto the OpenGL graphics API so the item can share
 the window's GL context.
 
 The camera starts framed on the model. Drag with the left mouse button (or
 one finger) to orbit around it: left/right rotates around the vertical axis,
 up/down tilts the view (limited to 5–85°, so it stays above the ground).
-There is no panning or zoom.
+There is no panning or zoom. Drag with the right mouse button to move the sun
+(left/right around the scene, up/down raises or lowers it, 5–90°).
 
 ## Components
 
 | Part | Role |
 |------|------|
-| `qml/Main.qml` | Window; hosts a `SceneView` and turns drags into camera angles with a `DragHandler` |
-| SceneView | `QQuickFramebufferObject` exposed to QML as `SceneView` (module `EvH.SimFy`); holds `source`, `status`, `cameraYaw`, `cameraPitch` on the GUI thread and starts the background model load and terrain generation |
+| `qml/Main.qml` | Window; hosts a `SceneView` and turns drags into camera (left button) and sun (right button) angles with `DragHandler`s |
+| SceneView | `QQuickFramebufferObject` exposed to QML as `SceneView` (module `EvH.SimFy`); holds `source`, `status`, `cameraYaw`, `cameraPitch`, `sunAzimuth`, `sunElevation`, `dustEnabled`, `shadowsEnabled` on the GUI thread and starts the background model load and terrain generation |
 | ModelData / `loadModelData()` | CPU-side model: Assimp import, baked node transforms, base color textures decoded in parallel and de-duplicated. Needs no GL context |
 | TerrainData / `generateTerrain()` | CPU-side terrain: height map with rock mask and a tileable grain texture, generated procedurally. Needs no GL context |
-| SceneRenderer | Render-thread half of SceneView: owns the shader programs, model and terrain, frames the camera on the model's bounds, draws into a 4x MSAA FBO |
+| SceneRenderer | Render-thread half of SceneView: owns the shader programs, model and terrain, frames the camera on the model's bounds, fits the sun's shadow box, draws into a 4x MSAA FBO |
 | Model | Uploads a ModelData's meshes, materials and textures to the GPU and draws them |
 | Terrain | Uploads a TerrainData (grid, height map, grain texture) and draws it, displaced in the vertex shader |
 | DustParticles | Instanced dust puffs whose motion is computed in the vertex shader from time and per-puff seeds |
-| Shaders | GLSL 330 sources; model, terrain and dust share one lighting chunk |
+| ShadowMap | The sun's 4096² shadow framebuffer: opaque depth layer + dust transmittance layer |
+| Shaders | GLSL 330 sources; model, terrain and dust share one lighting chunk and one shadow lookup chunk |
 
 ## Threading
 
@@ -82,7 +84,8 @@ can upload it again without reloading the file.
 - Materials: glTF base color factor and base color texture (embedded PNG/JPEG supported);
   identical embedded images are decoded and uploaded once
 - Opaque meshes are drawn first; `BLEND` materials are drawn last with depth writes off
-- Shading: Blinn-Phong key + fill light, hemisphere ambient, linear-space lighting with tone mapping
+- Shading: Blinn-Phong directional sun + fill light, hemisphere ambient, linear-space lighting with tone mapping
+- Shadows: the sun term is scaled by the shadow map lookup (see [Sun and Shadows](#sun-and-shadows))
 - Not yet used: normal, metallic/roughness and occlusion maps
 
 ## Runtime Assets
@@ -123,7 +126,8 @@ for the reasoning and alternatives.
 - **Flat patch:** within one radius of the model center the ground is flat and
   rock-free, blending into the dunes over the next 1.2 radii.
 - **Texture units:** 0 model base color, 1 terrain height map, 2 terrain grain
-  (the dust samples units 1 and 2 too, via `Terrain::bindTextures()`).
+  (the dust samples units 1 and 2 too, via `Terrain::bindTextures()`), 3 shadow
+  depth, 4 dust shadow layer.
 - **Tuning:** dune/hill amplitudes, rock layers (`kPebbles`, `kBoulders`) and
   sizes are in `TerrainData.cpp`; colors, grain and ripple strength in the
   terrain fragment shader (`Shaders.cpp`).
@@ -145,6 +149,36 @@ See <a href="../../html/md_docs_adr_0007_simfy_dust_particles.html">ADR 0007</a>
 - **Tuning:** count in `DustParticles.h`; wind, box size, height, size,
   opacity and color in the dust shaders (`Shaders.cpp`).
 
+## Sun and Shadows
+
+See <a href="../../html/md_docs_adr_0008_simfy_sun_shadow_mapping.html">ADR 0008</a>.
+
+```
+ per frame (render thread)
+ ─────────────────────────
+ updateSun(): sun angles ─▶ uSunDir, ortho box ±8 radii around the model
+      │
+      ▼
+ ShadowMap 4096²  ┌─ depth (DEPTH24) ◀── terrain + rover   only when casters/sun change
+                  └─ dust  (R16F=1)  ◀── dust puffs       every frame while dust is on
+      │               dst *= 1 - opacity, depth-tested, no depth writes
+      ▼
+ main pass: terrain, rover ── sun × depth × dust ─┐
+            dust           ── sun × depth ────────┴─▶ sunVisibility(): 4x4 PCF,
+                                                     normal offset, border fade
+```
+
+- **Sun:** `sunAzimuth` / `sunElevation` on `SceneView` (default matches the
+  former fixed key light); `uSunDir` is shared by all lighting.
+- **Casters:** terrain and rover (alpha-tested; `BLEND` materials cast none)
+  into the depth layer, dust puffs billboarded toward the sun into the dust
+  layer. Shadow opacity of a puff is 2.5× its visible opacity.
+- **Receivers:** terrain and rover get depth × dust; dust gets depth only (no
+  dust self-shadowing), so it darkens in the rover's and hills' shadows.
+- **Tuning:** extent and depth margin in `SceneRenderer.cpp`, map size in
+  `ShadowMap.h`, polygon offset in `ShadowMap.cpp`, PCF and normal offset in
+  the shadow chunk and dust shadow opacity in `Shaders.cpp`.
+
 ## Known Limitations
 
 - Textures are decoded from PNG and uploaded uncompressed at every launch
@@ -154,8 +188,10 @@ See <a href="../../html/md_docs_adr_0007_simfy_dust_particles.html">ADR 0007</a>
   set `dustEnabled: false` to render on demand.
 - Dust puffs have hard edges where they cut through the rover or hills (no
   soft particles: the MSAA scene depth is not available as a texture).
-- No shadows: the rover casts none on the terrain, so it can look like it
-  floats slightly. Shadow mapping is the natural next step for the renderer.
+- Shadows cover ±8 model radii around the model and fade out beyond it; a
+  very low sun can push the rover's shadow past that edge. The two shadow
+  layers take ~96 MB of GPU memory; `shadowsEnabled: false` drops the passes.
+- Dust does not shadow other dust.
 - Terrain generation takes ~140 ms in a Release build but ~400 ms in the
   default unoptimized build, delaying the scene there (it waits for both
   model and terrain).

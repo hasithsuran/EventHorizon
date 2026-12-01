@@ -7,6 +7,10 @@
 // the model: horizontal drag changes yaw, vertical drag changes pitch
 // (SceneView clamps it). There is no panning or zoom.
 //
+// Drag with the right mouse button to move the sun: horizontal drag turns it
+// around the scene, vertical drag raises or lowers it (and with it the length
+// of the shadows).
+//
 // The model loads in the background: the window appears at once and a status
 // line is shown until the model is ready (or if it fails to load).
 
@@ -50,6 +54,26 @@ Window {
                 // Drag right -> model turns right; drag down -> view from higher up
                 scene.cameraYaw -= (pos.x - lastPos.x) * degreesPerPixel
                 scene.cameraPitch += (pos.y - lastPos.y) * degreesPerPixel
+                lastPos = pos
+            }
+        }
+
+        DragHandler {
+            readonly property real degreesPerPixel: 0.3
+            property point lastPos
+
+            target: null // drives the sun
+            acceptedButtons: Qt.RightButton
+            cursorShape: Qt.SizeAllCursor
+
+            onActiveChanged: if (active) lastPos = centroid.pressPosition
+            onCentroidChanged: {
+                if (!active)
+                    return
+                const pos = centroid.position
+                // Drag right -> sun moves right around the scene; drag up -> sun rises
+                scene.sunAzimuth -= (pos.x - lastPos.x) * degreesPerPixel
+                scene.sunElevation -= (pos.y - lastPos.y) * degreesPerPixel
                 lastPos = pos
             }
         }

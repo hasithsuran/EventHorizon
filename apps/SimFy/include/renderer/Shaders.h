@@ -13,9 +13,14 @@
  * @brief GLSL sources, assembled from shared chunks.
  *
  * All fragment shaders share one lighting model so the rover and the terrain
- * are lit identically: Blinn-Phong with a key light and a fill light fixed in
- * world space, hemisphere ambient, lighting in linear space, then a Reinhard
- * tone map and gamma 2.2 encode.
+ * are lit identically: Blinn-Phong with a directional sun (uniform uSunDir,
+ * shadowed through the sun's shadow map, see ShadowMap) and a fill light fixed
+ * in world space, hemisphere ambient, lighting in linear space, then a
+ * Reinhard tone map and gamma 2.2 encode.
+ *
+ * The *ShadowFragment() shaders render the shadow casters from the sun; they
+ * pair with the same vertex shader as the normal pass (drawn with the light's
+ * view/projection).
  */
 namespace EvH::SimFy::Rendering::Shaders {
 
@@ -23,13 +28,19 @@ namespace EvH::SimFy::Rendering::Shaders {
 QByteArray modelVertex();
 /// Model fragment shader: base color factor and optional sRGB base color texture.
 QByteArray modelFragment();
+/// Model shadow caster: depth only, alpha-tested against the base color alpha.
+QByteArray modelShadowFragment();
 /// Terrain vertex shader: displaces a flat grid by the height map (see Terrain).
 QByteArray terrainVertex();
 /// Terrain fragment shader: height-map normals, sand/rock shading, detail and edge fog.
 QByteArray terrainFragment();
+/// Terrain shadow caster: depth only.
+QByteArray terrainShadowFragment();
 /// Dust vertex shader: animates and billboards one instanced particle (see DustParticles).
 QByteArray dustVertex();
 /// Dust fragment shader: soft, wispy, lit dust puff with premultiplied alpha.
 QByteArray dustFragment();
+/// Dust shadow caster: writes puff opacity for the multiplicative dust shadow layer.
+QByteArray dustShadowFragment();
 
 } // namespace EvH::SimFy::Rendering::Shaders

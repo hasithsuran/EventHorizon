@@ -31,6 +31,7 @@ qt_add_qml_module(${PROJECT_NAME}
         include/renderer/ModelData.h        src/renderer/ModelData.cpp
         include/renderer/Shaders.h          src/renderer/Shaders.cpp
         include/renderer/DustParticles.h    src/renderer/DustParticles.cpp
+        include/renderer/ShadowMap.h        src/renderer/ShadowMap.cpp
         include/renderer/Terrain.h          src/renderer/Terrain.cpp
         include/renderer/TerrainData.h      src/renderer/TerrainData.cpp
         include/renderer/Material.h

@@ -13,6 +13,7 @@
 #include <renderer/Model.h>
 #include <renderer/ModelData.h>
 #include <renderer/Shaders.h>
+#include <renderer/ShadowMap.h>
 #include <renderer/Terrain.h>
 #include <renderer/TerrainData.h>
 
@@ -26,6 +27,13 @@ const QVector3D kClearColor(0.05F, 0.06F, 0.08F);
 
 // Far plane in model radii: covers the terrain corners seen from the orbit
 constexpr float kFarPlaneRadii = 40.0F;
+
+// Shadow map half width around the model, in model radii. Covers the rover's
+// shadow and the nearby ground and dust; beyond it shadows fade out. At 4096
+// texels that is ~0.004 radii per texel.
+constexpr float kShadowExtentRadii = 8.0F;
+// Height range of everything that casts or receives (hills, dust), in model radii
+constexpr float kShadowDepthMarginRadii = 4.0F;
 
 namespace {
 
@@ -70,9 +78,20 @@ void SceneRenderer::synchronize(QQuickFramebufferObject *item)
         m_terrainUploadPending = true;
     }
     m_dustEnabled = view->dustEnabled();
-    m_time        = view->sceneTime();
-    m_yawDeg      = float(view->cameraYaw());
-    m_pitchDeg    = float(view->cameraPitch());
+
+    const auto sunAzimuth   = float(view->sunAzimuth());
+    const auto sunElevation = float(view->sunElevation());
+    const bool shadows      = view->shadowsEnabled();
+    if (sunAzimuth != m_sunAzimuthDeg || sunElevation != m_sunElevationDeg
+        || shadows != m_shadowsEnabled)
+        m_shadowDepthValid = false;
+    m_sunAzimuthDeg   = sunAzimuth;
+    m_sunElevationDeg = sunElevation;
+    m_shadowsEnabled  = shadows;
+
+    m_time     = view->sceneTime();
+    m_yawDeg   = float(view->cameraYaw());
+    m_pitchDeg = float(view->cameraPitch());
 }
 
 void SceneRenderer::initializeGl()
@@ -89,6 +108,16 @@ void SceneRenderer::initializeGl()
 
     m_dust = std::make_unique<DustParticles>();
     m_dust->create();
+
+    m_shadowProgramsReady = buildProgram(m_modelShadowProgram, Shaders::modelVertex(),
+                                         Shaders::modelShadowFragment(), "model shadow")
+                            && buildProgram(m_terrainShadowProgram, Shaders::terrainVertex(),
+                                            Shaders::terrainShadowFragment(), "terrain shadow");
+    m_dustShadowReady = buildProgram(m_dustShadowProgram, Shaders::dustVertex(),
+                                     Shaders::dustShadowFragment(), "dust shadow");
+
+    m_shadowMap = std::make_unique<ShadowMap>();
+    if (!m_shadowMap->create()) m_shadowMap.reset();
 }
 
 void SceneRenderer::uploadModel()
@@ -99,10 +128,38 @@ void SceneRenderer::uploadModel()
     m_model = std::make_unique<Model>();
     m_model->upload(*m_modelData);
 
-    m_target      = (m_model->boundsMin() + m_model->boundsMax()) * 0.5F;
-    m_groundY     = m_model->boundsMin().y();
-    m_sceneRadius = (m_model->boundsMax() - m_model->boundsMin()).length() * 0.5F;
-    m_distance    = m_sceneRadius / qSin(qDegreesToRadians(kFovDegrees * 0.5F)) * 0.7F;
+    m_target           = (m_model->boundsMin() + m_model->boundsMax()) * 0.5F;
+    m_groundY          = m_model->boundsMin().y();
+    m_sceneRadius      = (m_model->boundsMax() - m_model->boundsMin()).length() * 0.5F;
+    m_distance         = m_sceneRadius / qSin(qDegreesToRadians(kFovDegrees * 0.5F)) * 0.7F;
+    m_shadowDepthValid = false;
+}
+
+void SceneRenderer::updateSun()
+{
+    // Same convention as the camera: azimuth around +Y from +Z, elevation above the horizon
+    const float     az = qDegreesToRadians(m_sunAzimuthDeg);
+    const float     el = qDegreesToRadians(m_sunElevationDeg);
+    const QVector3D toSun(std::cos(el) * std::sin(az), std::sin(el), std::cos(el) * std::cos(az));
+    m_sunDir = -toSun;
+
+    // Orthographic box around the model, looking along the sunlight. The
+    // ground under the box's footprint stretches along the light by
+    // extent / tan(elevation), so the depth range grows as the sun sets.
+    const float extent   = kShadowExtentRadii * m_sceneRadius;
+    const float tanEl    = std::max(std::tan(el), 0.05F);
+    const float distance = extent / tanEl + kShadowDepthMarginRadii * m_sceneRadius;
+    m_sunPos             = m_target + toSun * distance;
+
+    // Any up vector not parallel to the light; the sun is never below the horizon
+    const QVector3D up
+        = std::abs(toSun.y()) > 0.95F ? QVector3D(0.0F, 0.0F, 1.0F) : QVector3D(0.0F, 1.0F, 0.0F);
+    m_lightView.setToIdentity();
+    m_lightView.lookAt(m_sunPos, m_target, up);
+    m_lightProjection.setToIdentity();
+    m_lightProjection.ortho(-extent, extent, -extent, extent, 0.0F, 2.0F * distance);
+    m_lightViewProj = m_lightProjection * m_lightView;
+    m_shadowTexel   = 2.0F * extent / float(ShadowMap::kSize);
 }
 
 void SceneRenderer::updateCamera(const QSize &viewportSize)
@@ -138,6 +195,7 @@ void SceneRenderer::render()
             m_terrain = std::make_unique<Terrain>();
             m_terrain->upload(*m_terrainData);
         }
+        m_shadowDepthValid = false;
     }
 
     // Qt Quick shares this context and only resets state to GL defaults before
@@ -153,6 +211,15 @@ void SceneRenderer::render()
     if (!m_model || !m_terrain) return;
 
     updateCamera(framebufferObject()->size());
+    updateSun();
+    renderShadowMap();
+
+    // Back to Qt Quick's FBO (render() left it bound before the shadow passes)
+    framebufferObject()->bind();
+    glViewport(0, 0, framebufferObject()->width(), framebufferObject()->height());
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LESS);
+
     drawTerrain();
     drawModel();
     drawDust();
@@ -161,6 +228,71 @@ void SceneRenderer::render()
 Terrain::Placement SceneRenderer::terrainPlacement() const
 {
     return {QVector2D(m_target.x(), m_target.z()), m_groundY, m_sceneRadius};
+}
+
+void SceneRenderer::renderShadowMap()
+{
+    if (!m_shadowsEnabled || !m_shadowMap) return;
+
+    // Depth layer: the casters are static, so only when something changed
+    if (!m_shadowDepthValid && m_shadowProgramsReady) {
+        m_shadowMap->beginOpaquePass();
+
+        m_terrainShadowProgram.bind();
+        m_terrainShadowProgram.setUniformValue("uView", m_lightView);
+        m_terrainShadowProgram.setUniformValue("uProjection", m_lightProjection);
+        m_terrain->draw(m_terrainShadowProgram, terrainPlacement());
+        m_terrainShadowProgram.release();
+
+        const QMatrix4x4 model;
+        m_modelShadowProgram.bind();
+        m_modelShadowProgram.setUniformValue("uModel", model);
+        m_modelShadowProgram.setUniformValue("uView", m_lightView);
+        m_modelShadowProgram.setUniformValue("uProjection", m_lightProjection);
+        m_modelShadowProgram.setUniformValue("uNormalMatrix", model.normalMatrix());
+        m_modelShadowProgram.setUniformValue("uBaseColorTex", 0);
+        m_model->draw(m_modelShadowProgram);
+        m_modelShadowProgram.release();
+
+        m_shadowMap->end();
+        m_shadowDepthValid = true;
+        m_shadowDustDrawn  = false; // the opaque pass cleared the dust layer too
+    }
+
+    // Dust layer: puffs move, so every frame while the dust is on
+    const bool dust = m_dustEnabled && m_dustShadowReady;
+    if (dust || m_shadowDustDrawn) {
+        m_shadowMap->beginDustPass();
+        if (dust) {
+            m_dustShadowProgram.bind();
+            m_dustShadowProgram.setUniformValue("uView", m_lightView);
+            m_dustShadowProgram.setUniformValue("uProjection", m_lightProjection);
+            // From the sun: no near-camera fade (the shadow camera is far away)
+            m_dustShadowProgram.setUniformValue("uCameraPos", m_sunPos);
+            m_dustShadowProgram.setUniformValue("uTime", m_time);
+            m_terrain->bindTextures(m_dustShadowProgram, terrainPlacement());
+            m_dust->draw();
+            m_terrain->releaseTextures();
+            m_dustShadowProgram.release();
+        }
+        m_shadowMap->end();
+        m_shadowDustDrawn = dust;
+    }
+}
+
+void SceneRenderer::bindShadows(QOpenGLShaderProgram &program)
+{
+    program.setUniformValue("uSunDir", m_sunDir);
+    const bool enabled = m_shadowsEnabled && m_shadowMap && m_shadowDepthValid;
+    if (m_shadowMap)
+        m_shadowMap->bindTextures(program, enabled, m_lightViewProj, m_shadowTexel);
+    else
+        ShadowMap::bindDisabled(program);
+}
+
+void SceneRenderer::releaseShadows()
+{
+    if (m_shadowMap) m_shadowMap->releaseTextures();
 }
 
 void SceneRenderer::drawTerrain()
@@ -172,7 +304,9 @@ void SceneRenderer::drawTerrain()
     m_terrainProgram.setUniformValue("uProjection", m_projection);
     m_terrainProgram.setUniformValue("uCameraPos", m_cameraPos);
     m_terrainProgram.setUniformValue("uFogColor", kClearColor);
+    bindShadows(m_terrainProgram);
     m_terrain->draw(m_terrainProgram, terrainPlacement());
+    releaseShadows();
     m_terrainProgram.release();
 }
 
@@ -188,7 +322,9 @@ void SceneRenderer::drawModel()
     m_modelProgram.setUniformValue("uNormalMatrix", model.normalMatrix());
     m_modelProgram.setUniformValue("uCameraPos", m_cameraPos);
     m_modelProgram.setUniformValue("uBaseColorTex", 0);
+    bindShadows(m_modelProgram);
     m_model->draw(m_modelProgram);
+    releaseShadows();
     m_modelProgram.release();
 }
 
@@ -208,7 +344,9 @@ void SceneRenderer::drawDust()
     m_dustProgram.setUniformValue("uCameraPos", m_cameraPos);
     m_dustProgram.setUniformValue("uTime", m_time);
     m_terrain->bindTextures(m_dustProgram, terrainPlacement());
+    bindShadows(m_dustProgram);
     m_dust->draw();
+    releaseShadows();
     m_terrain->releaseTextures();
     m_dustProgram.release();
 

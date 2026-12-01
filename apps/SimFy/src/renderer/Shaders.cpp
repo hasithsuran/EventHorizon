@@ -9,24 +9,26 @@ namespace {
 
 constexpr const char *kVersion = "#version 330 core\n";
 
-// Shared lighting: Blinn-Phong key + fill light, hemisphere ambient. All inputs
-// are linear; encodeOutput() tone maps and converts for display.
+// Shared lighting: Blinn-Phong directional sun + fill light, hemisphere ambient.
+// All inputs are linear; encodeOutput() tone maps and converts for display.
+// sunVisibility (0..1, from the shadow chunk) scales only the sun term.
 constexpr const char *kLighting = R"(
-const vec3 kKeyDir    = normalize(vec3(-0.5, -1.0, -0.4)); // direction light travels
-const vec3 kKeyColor  = vec3(1.0, 0.96, 0.9) * 1.6;
+uniform vec3 uSunDir; // unit direction the sunlight travels (world space)
+
+const vec3 kSunColor  = vec3(1.0, 0.96, 0.9) * 1.6;
 const vec3 kFillDir   = normalize(vec3(0.7, -0.3, 0.6));
 const vec3 kFillColor = vec3(0.45, 0.55, 0.7) * 0.5;
 const vec3 kSky       = vec3(0.35, 0.40, 0.50);
 const vec3 kGround    = vec3(0.12, 0.10, 0.09);
 
-vec3 shade(vec3 albedo, vec3 N, vec3 V, float specStrength, float shininess)
+vec3 shade(vec3 albedo, vec3 N, vec3 V, float specStrength, float shininess, float sunVisibility)
 {
     vec3 color = albedo * mix(kGround, kSky, N.y * 0.5 + 0.5);
 
-    vec3  L    = -kKeyDir;
+    vec3  L    = -uSunDir;
     float diff = max(dot(N, L), 0.0);
     float spec = pow(max(dot(N, normalize(L + V)), 0.0), shininess) * specStrength;
-    color += (albedo * diff + spec) * kKeyColor;
+    color += (albedo * diff + spec) * kSunColor * sunVisibility;
 
     color += albedo * max(dot(N, -kFillDir), 0.0) * kFillColor;
     return color;
@@ -36,6 +38,48 @@ vec3 encodeOutput(vec3 color)
 {
     color = color / (color + vec3(1.0)); // Reinhard tone map
     return pow(color, vec3(1.0 / 2.2));
+}
+)";
+
+// Shadow lookup for receivers (needs kLighting for uSunDir). The sun's shadow
+// map is an orthographic depth map of the rover and terrain (unit 3, hardware
+// depth compare) plus a dust layer (unit 4): the sunlight transmittance through
+// the dust puffs in front of the nearest opaque surface (see ShadowMap).
+constexpr const char *kShadow = R"(
+uniform bool            uShadowsEnabled;
+uniform sampler2DShadow uShadowMap;
+uniform sampler2D       uDustShadowMap;
+uniform mat4            uLightViewProj;
+uniform float           uShadowTexel;   // world size of one shadow map texel
+
+// Fraction of sunlight reaching worldPos (1 = fully lit). N is the surface
+// normal, used to offset the lookup against shadow acne. withDust adds the dust
+// layer, which is exact only for opaque receivers (dust behind them along the
+// light is in their shadow and was depth-rejected when the layer was drawn).
+float sunVisibility(vec3 worldPos, vec3 N, bool withDust)
+{
+    if (!uShadowsEnabled) return 1.0;
+
+    // Normal offset, larger on surfaces at grazing angles to the sun
+    float cosL = clamp(dot(N, -uSunDir), 0.0, 1.0);
+    vec3  p    = worldPos + N * uShadowTexel * (1.0 + 2.0 * (1.0 - cosL));
+
+    vec4 clip = uLightViewProj * vec4(p, 1.0);
+    vec3 s    = clip.xyz * 0.5 + 0.5;
+    // Fade out toward the map border, so its edge never shows as a line
+    float inside = smoothstep(1.0, 0.85, max(abs(clip.x), abs(clip.y)));
+    if (inside <= 0.0 || s.z >= 1.0) return 1.0;
+
+    // 4x4 PCF; each tap is itself a bilinear 2x2 compare: soft penumbra
+    vec2  texel = 1.0 / vec2(textureSize(uShadowMap, 0));
+    float lit   = 0.0;
+    for (int y = 0; y < 4; ++y)
+        for (int x = 0; x < 4; ++x)
+            lit += texture(uShadowMap, vec3(s.xy + (vec2(x, y) - 1.5) * texel, s.z));
+    lit /= 16.0;
+
+    if (withDust) lit *= texture(uDustShadowMap, s.xy).r;
+    return mix(1.0, lit, inside);
 }
 )";
 
@@ -88,8 +132,32 @@ void main()
     if (!gl_FrontFacing) N = -N;
     vec3 V = normalize(uCameraPos - vWorldPos);
 
-    fragColor = vec4(encodeOutput(shade(base.rgb, N, V, 0.3, 48.0)), base.a);
+    float sun = sunVisibility(vWorldPos, N, true);
+    fragColor = vec4(encodeOutput(shade(base.rgb, N, V, 0.3, 48.0, sun)), base.a);
 }
+)";
+
+// Rover into the sun's depth map: alpha-tested so cut-out textures cast
+// matching shadows. Blended materials do not write depth (Model::draw()), so
+// they cast none.
+constexpr const char *kModelShadowFragment = R"(
+in vec2 vUv;
+
+uniform sampler2D uBaseColorTex;
+uniform bool      uHasTexture;
+uniform vec4      uBaseColor;
+
+void main()
+{
+    float alpha = uBaseColor.a;
+    if (uHasTexture) alpha *= texture(uBaseColorTex, vUv).a;
+    if (alpha < 0.5) discard;
+}
+)";
+
+// Depth only (terrain into the sun's depth map)
+constexpr const char *kDepthOnlyFragment = R"(
+void main() { }
 )";
 
 // Terrain placement shared by both terrain stages. The grid coordinate n is in
@@ -191,9 +259,10 @@ void main()
     float rockiness = clamp(rock + 0.5 * smoothstep(0.35, 0.8, 1.0 - N.y), 0.0, 1.0);
     vec3  albedo    = pow(mix(sand, rockColor, rockiness), vec3(2.2));
 
-    vec3 V     = normalize(uCameraPos - vWorldPos);
-    vec3 color = encodeOutput(shade(albedo, N, V, mix(0.04, 0.12, rockiness),
-                                    mix(12.0, 24.0, rockiness)));
+    vec3  V     = normalize(uCameraPos - vWorldPos);
+    float sun   = sunVisibility(vWorldPos, N, true);
+    vec3  color = encodeOutput(shade(albedo, N, V, mix(0.04, 0.12, rockiness),
+                                     mix(12.0, 24.0, rockiness), sun));
 
     // Fade the square edge into the background
     float edge = length(vWorldPos.xz - uCenter) / (uHalfSize * uRadius);
@@ -276,36 +345,64 @@ void main()
 }
 )";
 
-// Premultiplied alpha. All puffs share one color, so "over" blending gives the
-// same result in any order: no sorting needed.
-constexpr const char *kDustFragment = R"(
+// Puff shape shared by the dust color and dust shadow passes
+constexpr const char *kDustShape = R"(
 in vec2  vCorner;
 in vec2  vNoiseUv;
 in float vAlpha;
 in vec3  vWorldPos;
 
 uniform sampler2D uDetailTex;
-uniform vec3      uCameraPos;
 
-out vec4 fragColor;
-
-void main()
+// Opacity of this fragment of the puff; discards outside the disc
+float dustAlpha()
 {
     float r2 = dot(vCorner, vCorner);
     if (r2 >= 1.0) discard;
 
     float falloff = (1.0 - r2) * (1.0 - r2);
     float wisp    = smoothstep(0.25, 0.75, texture(uDetailTex, vNoiseUv).r);
-    float alpha   = vAlpha * falloff * wisp;
+    return vAlpha * falloff * wisp;
+}
+)";
+
+// Premultiplied alpha. All puffs share one color, so "over" blending gives the
+// same result in any order: no sorting needed. Puffs in the shadow of the rover
+// or a hill lose their sunlit term, which draws shadow shafts into the haze.
+constexpr const char *kDustFragment = R"(
+uniform vec3 uCameraPos;
+
+out vec4 fragColor;
+
+void main()
+{
+    float alpha = dustAlpha();
 
     // Fine dust scatters forward: brighter when looking toward the sun
     vec3  toFrag  = normalize(vWorldPos - uCameraPos);
-    float forward = pow(max(dot(toFrag, -kKeyDir), 0.0), 6.0);
+    float forward = pow(max(dot(toFrag, -uSunDir), 0.0), 6.0);
+    // Opaque shadows only: the dust layer would also count puffs behind this one
+    float sun     = sunVisibility(vWorldPos, -uSunDir, false);
     vec3  albedo  = pow(vec3(0.80, 0.60, 0.44), vec3(2.2)); // sRGB Mars dust
     // Lit from all sides by the sky (multiple scattering) plus the sun
-    vec3  color   = encodeOutput(albedo * (kSky * 1.6 + kKeyColor * (0.75 + 0.8 * forward)));
+    vec3  color   = encodeOutput(albedo * (kSky * 1.6 + kSunColor * (0.75 + 0.8 * forward) * sun));
 
     fragColor = vec4(color * alpha, alpha);
+}
+)";
+
+// Dust into the sun's dust shadow layer: drawn with GL_ZERO,
+// GL_ONE_MINUS_SRC_COLOR onto a layer cleared to 1, so each puff multiplies the
+// transmittance by (1 - its opacity) in any order. The haze is very thin per
+// puff, so its shadow opacity is boosted to read as dappled light on the ground.
+constexpr const char *kDustShadowFragment = R"(
+out vec4 fragColor;
+
+const float kShadowOpacity = 2.5; // puff opacity -> sunlight it blocks
+
+void main()
+{
+    fragColor = vec4(clamp(dustAlpha() * kShadowOpacity, 0.0, 1.0));
 }
 )";
 
@@ -325,7 +422,12 @@ QByteArray modelVertex()
 
 QByteArray modelFragment()
 {
-    return join({kVersion, kLighting, kModelFragment});
+    return join({kVersion, kLighting, kShadow, kModelFragment});
+}
+
+QByteArray modelShadowFragment()
+{
+    return join({kVersion, kModelShadowFragment});
 }
 
 QByteArray terrainVertex()
@@ -335,7 +437,12 @@ QByteArray terrainVertex()
 
 QByteArray terrainFragment()
 {
-    return join({kVersion, kTerrainCommon, kLighting, kTerrainFragment});
+    return join({kVersion, kTerrainCommon, kLighting, kShadow, kTerrainFragment});
+}
+
+QByteArray terrainShadowFragment()
+{
+    return join({kVersion, kDepthOnlyFragment});
 }
 
 QByteArray dustVertex()
@@ -345,7 +452,12 @@ QByteArray dustVertex()
 
 QByteArray dustFragment()
 {
-    return join({kVersion, kLighting, kDustFragment});
+    return join({kVersion, kLighting, kShadow, kDustShape, kDustFragment});
+}
+
+QByteArray dustShadowFragment()
+{
+    return join({kVersion, kDustShape, kDustShadowFragment});
 }
 
 } // namespace EvH::SimFy::Rendering::Shaders

@@ -10,6 +10,12 @@ Design decisions behind these changes are recorded in [docs/adr](docs/adr/README
 
 ### Added
 
+- SimFy: directional sun with shadow-mapped shadows — the rover shades itself
+  and the ground, hills shade everything, and the dust haze casts soft moving
+  shade (and darkens in the rover's shadow). `SceneView.sunAzimuth` /
+  `sunElevation` set the sun (right-drag in the window moves it);
+  `SceneView.shadowsEnabled` turns shadows off. See
+  [ADR 0008](docs/adr/0008-simfy-sun-shadow-mapping.md).
 - SimFy: drifting Mars dust haze — 4000 soft particles animated on the GPU,
   following the terrain and the wind; `SceneView.dustEnabled` turns it off.
   SimFy renders continuously while it is on. See

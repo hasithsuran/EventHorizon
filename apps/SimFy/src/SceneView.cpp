@@ -14,9 +14,11 @@
 
 namespace EvH::SimFy {
 
-constexpr qreal         kMinPitchDeg = 5.0;         // stay above the ground
-constexpr qreal         kMaxPitchDeg = 85.0;        // keep away from the pole
-constexpr std::uint32_t kTerrainSeed = 0x4d415253U; // "MARS": same terrain every launch
+constexpr qreal         kMinPitchDeg        = 5.0;  // stay above the ground
+constexpr qreal         kMaxPitchDeg        = 85.0; // keep away from the pole
+constexpr qreal         kMinSunElevationDeg = 5.0;  // shadows get too long below this
+constexpr qreal         kMaxSunElevationDeg = 90.0;
+constexpr std::uint32_t kTerrainSeed        = 0x4d415253U; // "MARS": same terrain every launch
 
 SceneView::SceneView(QQuickItem *parent)
     : QQuickFramebufferObject(parent)
@@ -29,6 +31,12 @@ SceneView::SceneView(QQuickItem *parent)
     const QVector3D viewDir = QVector3D(1.0F, 0.55F, 1.2F).normalized();
     m_yawDeg                = qRadiansToDegrees(std::atan2(viewDir.x(), viewDir.z()));
     m_pitchDeg              = qRadiansToDegrees(std::asin(viewDir.y()));
+
+    // Afternoon sun from the front left of the initial view, high enough that
+    // the rover's shadow falls mostly beside it
+    const QVector3D toSun = QVector3D(0.5F, 1.0F, 0.4F).normalized();
+    m_sunAzimuthDeg       = qRadiansToDegrees(std::atan2(toSun.x(), toSun.z()));
+    m_sunElevationDeg     = qRadiansToDegrees(std::asin(toSun.y()));
 
     connect(&m_loader, &QFutureWatcher<ModelDataPtr>::finished, this, &SceneView::onLoadFinished);
 
@@ -132,6 +140,37 @@ void SceneView::setDustEnabled(bool enabled)
     m_dustEnabled = enabled;
     emit dustEnabledChanged();
     update(); // also restarts the frame loop (onFrameSwapped)
+}
+
+void SceneView::setSunAzimuth(qreal degrees)
+{
+    degrees = std::fmod(degrees, 360.0);
+    if (qFuzzyCompare(degrees, m_sunAzimuthDeg)) return;
+    m_sunAzimuthDeg = degrees;
+    emit sunAzimuthChanged();
+    update();
+}
+
+void SceneView::setSunElevation(qreal degrees)
+{
+    degrees = qBound(kMinSunElevationDeg, degrees, kMaxSunElevationDeg);
+    if (qFuzzyCompare(degrees, m_sunElevationDeg)) return;
+    m_sunElevationDeg = degrees;
+    emit sunElevationChanged();
+    update();
+}
+
+qreal SceneView::minSunElevation() const
+{
+    return kMinSunElevationDeg;
+}
+
+void SceneView::setShadowsEnabled(bool enabled)
+{
+    if (enabled == m_shadowsEnabled) return;
+    m_shadowsEnabled = enabled;
+    emit shadowsEnabledChanged();
+    update();
 }
 
 void SceneView::itemChange(ItemChange change, const ItemChangeData &value)

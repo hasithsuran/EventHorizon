@@ -48,6 +48,12 @@ struct TerrainData;
  * frame after every presented frame, so SimFy renders continuously (at the
  * display rate); with it off, frames are only rendered on changes.
  *
+ * The scene is lit by a directional sun at @ref sunAzimuth / @ref sunElevation
+ * that casts shadow-mapped shadows: the rover on itself and the ground, hills
+ * on everything, and the dust haze as soft moving shade on the rover and
+ * ground; the haze in turn darkens where the rover or a hill shades it.
+ * @ref shadowsEnabled turns the shadows off.
+ *
  * The camera always looks at the center of the model's bounding box from a
  * distance that fits the whole model in view. Its direction is set by
  * @ref cameraYaw and @ref cameraPitch; the item does no input handling itself,
@@ -91,6 +97,22 @@ class SceneView : public QQuickFramebufferObject
     Q_PROPERTY(
         bool dustEnabled READ dustEnabled WRITE setDustEnabled NOTIFY dustEnabledChanged FINAL)
 
+    /// Sun direction around the world Y axis, in degrees; same convention as
+    /// cameraYaw (0 = sun on the +Z side). Wrapped into (-360, 360).
+    Q_PROPERTY(qreal sunAzimuth READ sunAzimuth WRITE setSunAzimuth NOTIFY sunAzimuthChanged FINAL)
+
+    /// Sun height above the horizon, in degrees. Clamped to
+    /// [minSunElevation, 90]; low suns cast long shadows.
+    Q_PROPERTY(
+        qreal sunElevation READ sunElevation WRITE setSunElevation NOTIFY sunElevationChanged FINAL)
+
+    /// Sun shadows on/off.
+    Q_PROPERTY(bool shadowsEnabled READ shadowsEnabled WRITE setShadowsEnabled NOTIFY
+                   shadowsEnabledChanged FINAL)
+
+    /// Lower bound for sunElevation, in degrees.
+    Q_PROPERTY(qreal minSunElevation READ minSunElevation CONSTANT FINAL)
+
     /// Lower bound for cameraPitch, in degrees.
     Q_PROPERTY(qreal minCameraPitch READ minCameraPitch CONSTANT FINAL)
 
@@ -129,6 +151,13 @@ public:
     qreal   maxCameraPitch() const;
     bool    dustEnabled() const { return m_dustEnabled; }
     void    setDustEnabled(bool enabled);
+    qreal   sunAzimuth() const { return m_sunAzimuthDeg; }
+    void    setSunAzimuth(qreal degrees);
+    qreal   sunElevation() const { return m_sunElevationDeg; }
+    void    setSunElevation(qreal degrees);
+    qreal   minSunElevation() const;
+    bool    shadowsEnabled() const { return m_shadowsEnabled; }
+    void    setShadowsEnabled(bool enabled);
 
     /// Seconds since the item was created; drives the dust animation.
     /// Read by the renderer in synchronize().
@@ -146,6 +175,9 @@ signals:
     void cameraYawChanged();
     void cameraPitchChanged();
     void dustEnabledChanged();
+    void sunAzimuthChanged();
+    void sunElevationChanged();
+    void shadowsEnabledChanged();
 
 protected:
     void itemChange(ItemChange change, const ItemChangeData &value) override;
@@ -166,9 +198,12 @@ private:
     QFutureWatcher<ModelDataPtr>   m_loader;
     TerrainDataPtr                 m_terrainData;
     QFutureWatcher<TerrainDataPtr> m_terrainLoader;
-    qreal                          m_yawDeg      = 0.0;
-    qreal                          m_pitchDeg    = 0.0;
-    bool                           m_dustEnabled = true;
+    qreal                          m_yawDeg          = 0.0;
+    qreal                          m_pitchDeg        = 0.0;
+    bool                           m_dustEnabled     = true;
+    qreal                          m_sunAzimuthDeg   = 0.0;
+    qreal                          m_sunElevationDeg = 0.0;
+    bool                           m_shadowsEnabled  = true;
     QElapsedTimer                  m_clock;
     QMetaObject::Connection        m_frameSwappedConnection;
 };

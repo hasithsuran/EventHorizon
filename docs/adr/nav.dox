@@ -15,5 +15,6 @@
  * \subpage md_docs_adr_0005_simfy_gpu_compressed_textures
  * \subpage md_docs_adr_0006_simfy_procedural_terrain
  * \subpage md_docs_adr_0007_simfy_dust_particles
+ * \subpage md_docs_adr_0008_simfy_sun_shadow_mapping
  * \htmlonly</div>\endhtmlonly
  */
