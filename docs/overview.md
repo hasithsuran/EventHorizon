@@ -13,6 +13,7 @@ services.
 | <a href="../SimFy/html/index.html">SimFy</a> | 3D world and vehicle model rendering (key classes: SceneView, SceneRenderer, Model) |
 | <a href="../master-control-module/html/index.html">master-control-module</a> | Central Domain Controller — decision making and arbitration (key classes: RegisterMap, CanBus) |
 | <a href="../compositor/html/index.html">compositor</a> | Wayland compositor that hosts SimFy and master-control-module side by side (key class: ClientLauncher) |
+| <a href="../logging/html/index.html">logging</a> | Shared library: module-tagged spdlog logging to the terminal and a rotating log file per module (key class: EvH::Log::Session) |
 | [configurator](../configurator/docs/) | Add/configure control module software components and types |
 
 ## High-Level Topology

@@ -59,6 +59,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     Qt6::Qml
     Qt6::Quick
     master-control-module-uiplugin
+    EvH::Logging
 )
 
 # Builds target master-control-module-docs (see cmake/DocsGenerator.cmake)

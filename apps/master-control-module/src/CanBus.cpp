@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include <CanBus.h>
-#include <QLoggingCategory>
+#include <EvH/Log.h>
 #include <QSocketNotifier>
 #include <cerrno>
 #include <cstring>
@@ -11,8 +11,6 @@
 #include <net/if.h>
 #include <sys/socket.h>
 #include <unistd.h>
-
-Q_LOGGING_CATEGORY(lcCan, "evh.mcm.can")
 
 namespace EvH::MasterControl {
 
@@ -64,7 +62,7 @@ bool CanBus::open(const QString &interface)
     m_notifier = new QSocketNotifier(m_fd, QSocketNotifier::Read, this);
     connect(m_notifier, &QSocketNotifier::activated, this, &CanBus::onReadyRead);
 
-    qCInfo(lcCan, "Listening on %s", qPrintable(interface));
+    Log::info("CAN: listening on {}", interface);
     emit openChanged(true);
     return true;
 }
@@ -129,7 +127,7 @@ void CanBus::onReadyRead()
             return;
         }
         if (n != static_cast<ssize_t>(sizeof(frame))) {
-            qCWarning(lcCan, "Discarding incomplete CAN frame (%zd bytes)", n);
+            Log::warn("CAN: discarding incomplete frame ({} bytes)", n);
             continue;
         }
         if (frame.can_id & (CAN_ERR_FLAG | CAN_RTR_FLAG)) continue;
@@ -139,8 +137,8 @@ void CanBus::onReadyRead()
         const quint8  dlc = qMin<quint8>(frame.can_dlc, CAN_MAX_DLEN);
         const QByteArray payload(reinterpret_cast<const char *>(frame.data), dlc);
 
-        qCDebug(lcCan, "RX  ID: 0x%03X  DLC: %u  Data: %s", id, dlc,
-                payload.toHex(' ').toUpper().constData());
+        Log::trace("CAN: RX  ID: 0x{:03X}  DLC: {}  Data: {}", id, dlc,
+                      payload.toHex(' ').toUpper());
 
         emit frameReceived(id, payload);
     }

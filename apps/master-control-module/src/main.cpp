@@ -9,16 +9,25 @@
  */
 
 #include <ControlPanel.h>
+#include <EvH/Log.h>
 #include <QCommandLineParser>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QUrl>
 #include <QtQml/qqmlextensionplugin.h>
 #include <cstdlib>
+#include <string_view>
 
 // The UI controls live in a static QML module (EvH.MasterControl.UI);
 // its plugin must be imported explicitly when linked statically.
 Q_IMPORT_QML_PLUGIN(EvH_MasterControl_UIPlugin)
+
+namespace {
+
+/// Application name: the tag on every log line and the log file name (<name>.log).
+constexpr std::string_view APP_NAME = "master-control-module";
+
+} // namespace
 
 /**
  * @brief Application entry point.
@@ -36,6 +45,9 @@ Q_IMPORT_QML_PLUGIN(EvH_MasterControl_UIPlugin)
  */
 int main(int argc, char *argv[])
 {
+    // First, so Qt's startup messages are logged too; lives until main() returns
+    const EvH::Log::Session logSession(APP_NAME);
+
     QGuiApplication app(argc, argv);
     QCoreApplication::setApplicationVersion(QStringLiteral(EVENTHORIZON_MCM_VERSION));
 

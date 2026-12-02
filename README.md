@@ -33,6 +33,7 @@ A compact, dark-themed desktop control panel built with Qt6. Designed for embedd
 
 - Qt 6.4 or later (Qml, Quick for master-control-module and SimFy; OpenGL for SimFy; WaylandCompositor for compositor)
 - CMake 3.20+
+- spdlog 1.10+ (logging, all apps)
 - C++17
 - Linux kernel with SocketCAN (`vcan` module)
 
@@ -52,6 +53,23 @@ cmake --build build
 ./build/apps/master-control-module/master-control-module  # or each app on its own
 ./build/apps/SimFy/SimFy
 ```
+
+## Logging
+
+Every app logs to the terminal and to `~/.local/state/EventHorizon/logs/<app>.log`
+(rotated at 10 MiB, 5 files kept), each line tagged with the app name:
+
+```
+14:03:07.530 ERROR    [master-control-module] CAN interface not found (vcan0): No such device  (ControlPanel.cpp:47)
+```
+
+```bash
+SPDLOG_LEVEL=debug ./build/apps/compositor/compositor     # all apps: trace, debug, info, warning, error, critical
+SPDLOG_LEVEL=SimFy=trace ./build/apps/compositor/compositor  # one app
+EVH_LOG_DIR=/tmp/evh-logs ./build/apps/SimFy/SimFy          # other log directory
+```
+
+See [libs/logging/docs/architecture.md](libs/logging/docs/architecture.md).
 ---
 
 ## Build documentation

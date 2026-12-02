@@ -39,6 +39,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     Qt6::Quick
     Qt6::QuickControls2
     Qt6::WaylandCompositor
+    EvH::Logging
 )
 
 # The compositor launches the client apps from their build locations

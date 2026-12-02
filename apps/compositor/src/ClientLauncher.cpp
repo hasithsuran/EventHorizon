@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Don Hasitha Suran Mahawithana
 // SPDX-License-Identifier: MIT
 
+#include <EvH/Log.h>
 #include <QFileInfo>
 #include <QProcess>
 
@@ -31,13 +32,15 @@ void AppLauncher::launch(const QString &program, const QStringList &arguments)
     process->setWorkingDirectory(QFileInfo(program).absolutePath());
 
     connect(process, &QProcess::errorOccurred, this, [name](QProcess::ProcessError error) {
-        qWarning("compositor: client '%s' failed (QProcess error %d)", qPrintable(name), error);
+        EvH::Log::error("Client '{}' failed (QProcess error {})", name, static_cast<int>(error));
     });
     connect(process, &QProcess::finished, this, [name](int exitCode, QProcess::ExitStatus status) {
-        qInfo("compositor: client '%s' exited (code %d%s)", qPrintable(name), exitCode,
-              status == QProcess::CrashExit ? ", crashed" : "");
+        if (status == QProcess::CrashExit)
+            EvH::Log::error("Client '{}' crashed (exit code {})", name, exitCode);
+        else
+            EvH::Log::info("Client '{}' exited (code {})", name, exitCode);
     });
 
-    qInfo("compositor: launching '%s'", qPrintable(program));
+    EvH::Log::info("Launching client '{}'", program);
     process->start(program, arguments);
 }

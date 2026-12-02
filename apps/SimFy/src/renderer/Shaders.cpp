@@ -3,6 +3,7 @@
 
 #include <renderer/Shaders.h>
 
+#include <EvH/Log.h>
 #include <QFile>
 #include <QHash>
 #include <QString>
@@ -29,7 +30,7 @@ QByteArray chunk(const char *name)
 
     QFile file(QString::fromLatin1(kResourceDir) + QString::fromLatin1(name));
     if (!file.open(QIODevice::ReadOnly)) {
-        qCritical("SimFy: cannot read shader %s: %s", name, qPrintable(file.errorString()));
+        Log::error("Cannot read shader '{}': {}", name, file.errorString());
         return {};
     }
     return *cache.insert(name, file.readAll());
