@@ -16,6 +16,7 @@ that supersedes the old one.
 | [0007](0007-simfy-dust-particles.md) | Mars dust haze as stateless GPU particles | Accepted |
 | [0008](0008-simfy-sun-shadow-mapping.md) | Directional sun with shadow-mapped rover and dust shadows | Accepted |
 | [0009](0009-semantic-versioning.md) | Semantic versioning with one project-wide version | Accepted |
+| [0010](0010-logging-with-spdlog.md) | Logging with spdlog, one tagged logger per module | Accepted |
 
 To add a record, copy the newest one, take the next number, add a row
 here, and add a `\subpage` line to [nav.dox](nav.dox) so the record is

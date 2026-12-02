@@ -153,6 +153,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     adwaita-icon-theme \
     && rm -rf /var/lib/apt/lists/*
 
+# libs/logging (all apps): spdlog 1.10, built against the system fmt (libfmt-dev above)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libspdlog-dev \
+    && rm -rf /var/lib/apt/lists/*
+
 ENV CMAKE_PREFIX_PATH=/usr/local:$CMAKE_PREFIX_PATH
 ENV LD_LIBRARY_PATH=/usr/local/lib:$LD_LIBRARY_PATH
 

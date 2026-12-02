@@ -8,6 +8,7 @@
 #include <QtMath>
 #include <cmath>
 
+#include <EvH/Log.h>
 #include <SceneView.h>
 #include <renderer/DustParticles.h>
 #include <renderer/Model.h>
@@ -45,7 +46,7 @@ bool buildProgram(QOpenGLShaderProgram &program,
     const bool ok = program.addShaderFromSourceCode(QOpenGLShader::Vertex, vertex)
                     && program.addShaderFromSourceCode(QOpenGLShader::Fragment, fragment)
                     && program.link();
-    if (!ok) qCritical("SimFy: %s shader error: %s", name, qPrintable(program.log()));
+    if (!ok) Log::error("{} shader program failed to build:\n{}", name, program.log());
     return ok;
 }
 

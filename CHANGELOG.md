@@ -10,6 +10,13 @@ Design decisions behind these changes are recorded in [docs/adr](docs/adr/README
 
 ### Added
 
+- Logging for all apps (spdlog, new `libs/logging`): each app logs to the
+  terminal (colored) and to `~/.local/state/EventHorizon/logs/<app>.log`
+  (rotated at 10 MiB, 5 files kept), every line tagged with the app name
+  (`SimFy`, `master-control-module`, `compositor`), time and level. Set the
+  level with `SPDLOG_LEVEL` (e.g. `debug`, or `SimFy=trace`) and the
+  directory with `EVH_LOG_DIR`. Qt and QML messages go to the same log. See
+  [ADR 0010](docs/adr/0010-logging-with-spdlog.md).
 - compositor: home screen, the view the compositor now starts on. **New
   Simulation** asks for a project template (only "Mars Space Rover" for now)
   and a name, and creates `~/EventHorizon/Projects/<name>/<name>.ehproj`.

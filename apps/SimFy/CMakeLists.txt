@@ -73,6 +73,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     Qt6::Qml
     Qt6::Quick
     assimp::assimp
+    EvH::Logging
 )
 
 # The .glb model is too large to embed via rcc; ship it next to the binary.

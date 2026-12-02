@@ -9,6 +9,7 @@
  */
 
 #include <ControlPanel.h>
+#include <EvH/Log.h>
 #include <QCommandLineParser>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
@@ -36,6 +37,9 @@ Q_IMPORT_QML_PLUGIN(EvH_MasterControl_UIPlugin)
  */
 int main(int argc, char *argv[])
 {
+    // First, so Qt's startup messages are logged too; lives until main() returns
+    const EvH::Log::Session logSession("master-control-module");
+
     QGuiApplication app(argc, argv);
     QCoreApplication::setApplicationVersion(QStringLiteral(EVENTHORIZON_MCM_VERSION));
 

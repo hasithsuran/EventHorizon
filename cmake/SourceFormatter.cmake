@@ -14,6 +14,9 @@ file(GLOB_RECURSE FORMAT_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_SOURCE_DIR}/apps/*.h
     ${CMAKE_SOURCE_DIR}/apps/*.hpp
     ${CMAKE_SOURCE_DIR}/apps/*.cpp
+    ${CMAKE_SOURCE_DIR}/libs/*.h
+    ${CMAKE_SOURCE_DIR}/libs/*.hpp
+    ${CMAKE_SOURCE_DIR}/libs/*.cpp
     ${CMAKE_SOURCE_DIR}/services/*.h
     ${CMAKE_SOURCE_DIR}/services/*.hpp
     ${CMAKE_SOURCE_DIR}/services/*.cpp

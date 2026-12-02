@@ -24,6 +24,7 @@
 #include <unistd.h>
 
 #include <AppLauncher.h>
+#include <EvH/Log.h>
 #include <ProjectManager.h>
 
 namespace {
@@ -74,6 +75,9 @@ void ensureRuntimeDir()
  */
 int main(int argc, char *argv[])
 {
+    // First, so Qt's startup messages are logged too; lives until main() returns
+    const EvH::Log::Session logSession("compositor");
+
     ensureRuntimeDir();
 
     QGuiApplication app(argc, argv);

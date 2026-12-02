@@ -3,11 +3,9 @@
 
 #include <CanBus.h>
 #include <ControlPanel.h>
+#include <EvH/Log.h>
 #include <Protocol.h>
-#include <QLoggingCategory>
 #include <RegisterMap.h>
-
-Q_LOGGING_CATEGORY(lcPanel, "evh.mcm.panel")
 
 namespace EvH::MasterControl {
 
@@ -46,7 +44,7 @@ ControlPanel::ControlPanel(const QString &canInterface, QObject *parent)
     connect(m_can, &CanBus::frameReceived, this, &ControlPanel::onFrameReceived);
     connect(m_can, &CanBus::openChanged, this, &ControlPanel::busOnlineChanged);
     connect(m_can, &CanBus::errorOccurred, this,
-            [](const QString &message) { qCWarning(lcPanel, "CAN: %s", qPrintable(message)); });
+            [](const QString &message) { Log::error("{}", message); });
 
     m_can->open(canInterface);
 }
@@ -102,8 +100,7 @@ void ControlPanel::setPower(bool on)
 void ControlPanel::setChannel(int index, bool on)
 {
     if (index < 0 || index >= Register::ChannelCount) {
-        qCWarning(lcPanel, "setChannel: index %d out of range [0, %d)", index,
-                  Register::ChannelCount);
+        Log::warn("setChannel: index {} out of range [0, {})", index, Register::ChannelCount);
         return;
     }
     setSwitchRegister(static_cast<quint8>(Register::ChannelBase + index), on);
@@ -134,7 +131,7 @@ void ControlPanel::onFrameReceived(quint32 canId, QByteArray data)
         const quint8 reg    = static_cast<quint8>(data[0]);
         const auto   result = m_regs->read(reg);
         if (!result.has_value()) {
-            qCDebug(lcPanel, "Read request for unknown register 0x%02X ignored", reg);
+            Log::debug("Read request for unknown register 0x{:02X} ignored", reg);
             return;
         }
         m_can->sendFrame(CanId::ReadResponse, registerPayload(reg, *result));

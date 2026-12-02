@@ -8,6 +8,7 @@
  * Forces Qt Quick onto an OpenGL 3.3 core context and loads the QML scene window.
  */
 
+#include <EvH/Log.h>
 #include <QCoreApplication>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
@@ -35,6 +36,9 @@
  */
 int main(int argc, char *argv[])
 {
+    // First, so Qt's startup messages are logged too; lives until main() returns
+    const EvH::Log::Session logSession("SimFy");
+
     QSurfaceFormat format;
     format.setRenderableType(QSurfaceFormat::OpenGL);
     format.setVersion(3, 3);

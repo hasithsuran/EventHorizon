@@ -17,5 +17,6 @@
  * \subpage md_docs_adr_0007_simfy_dust_particles
  * \subpage md_docs_adr_0008_simfy_sun_shadow_mapping
  * \subpage md_docs_adr_0009_semantic_versioning
+ * \subpage md_docs_adr_0010_logging_with_spdlog
  * \htmlonly</div>\endhtmlonly
  */

@@ -3,6 +3,8 @@
 
 #include <renderer/ShadowMap.h>
 
+#include <EvH/Log.h>
+
 #include <QOpenGLShaderProgram>
 
 namespace EvH::SimFy::Rendering {
@@ -54,7 +56,7 @@ bool ShadowMap::create()
     const bool complete = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
     glBindFramebuffer(GL_FRAMEBUFFER, GLuint(previousFbo));
 
-    if (!complete) qCritical("SimFy: shadow map framebuffer is incomplete; shadows disabled");
+    if (!complete) Log::error("Shadow map framebuffer is incomplete; shadows disabled");
     return complete;
 }
 

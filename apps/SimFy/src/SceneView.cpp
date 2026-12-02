@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Don Hasitha Suran Mahawithana
 // SPDX-License-Identifier: MIT
 
+#include <EvH/Log.h>
 #include <SceneView.h>
 #include <renderer/ModelData.h>
 #include <renderer/SceneRenderer.h>
@@ -91,8 +92,7 @@ void SceneView::onLoadFinished()
 {
     ModelDataPtr data = m_loader.result();
     if (!data->isValid()) {
-        qCritical("SimFy: failed to load '%s': %s", qPrintable(m_source.toString()),
-                  qPrintable(data->error));
+        Log::error("Failed to load model '{}': {}", m_source.toString(), data->error);
         setStatus(Error, data->error);
         return;
     }

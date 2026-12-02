@@ -3,6 +3,8 @@
 
 #include <renderer/ModelData.h>
 
+#include <EvH/Log.h>
+
 #include <QByteArray>
 #include <QFileInfo>
 #include <QHash>
@@ -98,9 +100,12 @@ void readMaterials(const aiScene *scene, const QString &baseDir, ModelData &out)
 
     out.images.reserve(jobs.size());
     for (ImageJob &job : jobs) {
-        if (job.result.isNull())
-            qWarning("SimFy: could not load texture '%s'",
-                     job.embedded ? job.embedded->mFilename.C_Str() : qPrintable(job.filePath));
+        if (job.result.isNull()) {
+            if (job.embedded)
+                Log::warn("Could not load embedded texture '{}'", job.embedded->mFilename.C_Str());
+            else
+                Log::warn("Could not load texture '{}'", job.filePath);
+        }
         out.images.push_back(std::move(job.result));
     }
 }
