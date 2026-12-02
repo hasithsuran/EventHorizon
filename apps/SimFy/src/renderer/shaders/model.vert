@@ -1,0 +1,26 @@
+// Copyright (c) 2026 Don Hasitha Suran Mahawithana
+// SPDX-License-Identifier: MIT
+
+// Model vertex shader: attributes position (0), normal (1), uv (2).
+
+layout(location = 0) in vec3 aPosition;
+layout(location = 1) in vec3 aNormal;
+layout(location = 2) in vec2 aUv;
+
+uniform mat4 uModel;
+uniform mat4 uView;
+uniform mat4 uProjection;
+uniform mat3 uNormalMatrix;
+
+out vec3 vWorldPos;
+out vec3 vNormal;
+out vec2 vUv;
+
+void main()
+{
+    vec4 world  = uModel * vec4(aPosition, 1.0);
+    vWorldPos   = world.xyz;
+    vNormal     = uNormalMatrix * aNormal;
+    vUv         = aUv;
+    gl_Position = uProjection * uView * world;
+}

@@ -31,7 +31,10 @@ There is no panning or zoom. Drag with the right mouse button to move the sun
 | Terrain | Uploads a TerrainData (grid, height map, grain texture) and draws it, displaced in the vertex shader |
 | DustParticles | Instanced dust puffs whose motion is computed in the vertex shader from time and per-puff seeds |
 | ShadowMap | The sun's 4096² shadow framebuffer: opaque depth layer + dust transmittance layer |
-| Shaders | GLSL 330 sources; model, terrain and dust share one lighting chunk and one shadow lookup chunk |
+| Shaders | Assembles the GLSL 330 programs from the files in `src/renderer/shaders` (embedded as Qt resources); model, terrain and dust share one lighting chunk and one shadow lookup chunk. See [SimFy Shaders](shaders.md) |
+
+What each GLSL file does, and how the files are assembled into programs, is
+explained in [SimFy Shaders](shaders.md).
 
 ## Threading
 
@@ -130,7 +133,7 @@ for the reasoning and alternatives.
   depth, 4 dust shadow layer.
 - **Tuning:** dune/hill amplitudes, rock layers (`kPebbles`, `kBoulders`) and
   sizes are in `TerrainData.cpp`; colors, grain and ripple strength in the
-  terrain fragment shader (`Shaders.cpp`).
+  terrain fragment shader (`shaders/terrain.frag`).
 
 ## Dust Haze
 
@@ -147,7 +150,7 @@ See <a href="../../html/md_docs_adr_0007_simfy_dust_particles.html">ADR 0007</a>
   (`QQuickWindow::frameSwapped`) while `dustEnabled` is true and the scene is
   Ready, so SimFy renders continuously; otherwise it renders on demand.
 - **Tuning:** count in `DustParticles.h`; wind, box size, height, size,
-  opacity and color in the dust shaders (`Shaders.cpp`).
+  opacity and color in the dust shaders (`shaders/dust.*`).
 
 ## Sun and Shadows
 
@@ -177,7 +180,7 @@ See <a href="../../html/md_docs_adr_0008_simfy_sun_shadow_mapping.html">ADR 0008
   dust self-shadowing), so it darkens in the rover's and hills' shadows.
 - **Tuning:** extent and depth margin in `SceneRenderer.cpp`, map size in
   `ShadowMap.h`, polygon offset in `ShadowMap.cpp`, PCF and normal offset in
-  the shadow chunk and dust shadow opacity in `Shaders.cpp`.
+  `shaders/shadow.glsl` and dust shadow opacity in `shaders/dust_shadow.frag`.
 
 ## Known Limitations
 

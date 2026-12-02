@@ -41,6 +41,26 @@ qt_add_qml_module(${PROJECT_NAME}
         QtQuick
 )
 
+# GLSL sources, read at runtime from :/simfy/shaders/<file> (see Shaders.cpp)
+qt_add_resources(${PROJECT_NAME} "simfy_shaders"
+    PREFIX /simfy/shaders
+    BASE src/renderer/shaders
+    FILES
+        src/renderer/shaders/lighting.glsl
+        src/renderer/shaders/shadow.glsl
+        src/renderer/shaders/terrain_common.glsl
+        src/renderer/shaders/dust_shape.glsl
+        src/renderer/shaders/model.vert
+        src/renderer/shaders/model.frag
+        src/renderer/shaders/model_shadow.frag
+        src/renderer/shaders/depth_only.frag
+        src/renderer/shaders/terrain.vert
+        src/renderer/shaders/terrain.frag
+        src/renderer/shaders/dust.vert
+        src/renderer/shaders/dust.frag
+        src/renderer/shaders/dust_shadow.frag
+)
+
 target_include_directories(${PROJECT_NAME} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
