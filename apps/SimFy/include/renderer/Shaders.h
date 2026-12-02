@@ -12,6 +12,11 @@
 /**
  * @brief GLSL sources, assembled from shared chunks.
  *
+ * The GLSL lives in src/renderer/shaders (one file per stage or shared chunk,
+ * without a #version line) and is embedded as Qt resources under
+ * :/simfy/shaders. Each function prepends "#version 330 core" and concatenates
+ * the chunks the stage needs, e.g. lighting.glsl + shadow.glsl + model.frag.
+ *
  * All fragment shaders share one lighting model so the rover and the terrain
  * are lit identically: Blinn-Phong with a directional sun (uniform uSunDir,
  * shadowed through the sun's shadow map, see ShadowMap) and a fill light fixed
