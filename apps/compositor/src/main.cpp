@@ -21,6 +21,7 @@
 #include <QQuickStyle>
 #include <QScreen>
 #include <QStandardPaths>
+#include <string_view>
 #include <unistd.h>
 
 #include <AppLauncher.h>
@@ -28,6 +29,9 @@
 #include <ProjectManager.h>
 
 namespace {
+
+/// Application name: the tag on every log line and the log file name (<name>.log).
+constexpr std::string_view APP_NAME = "compositor";
 
 /// Wayland socket the compositor listens on; clients receive it via WAYLAND_DISPLAY.
 constexpr auto kSocketName = "eventhorizon-wayland-0";
@@ -76,7 +80,7 @@ void ensureRuntimeDir()
 int main(int argc, char *argv[])
 {
     // First, so Qt's startup messages are logged too; lives until main() returns
-    const EvH::Log::Session logSession("compositor");
+    const EvH::Log::Session logSession(APP_NAME);
 
     ensureRuntimeDir();
 

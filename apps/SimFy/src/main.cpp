@@ -17,6 +17,14 @@
 #include <QSurfaceFormat>
 #include <QUrl>
 #include <cstdlib>
+#include <string_view>
+
+namespace {
+
+/// Application name: the tag on every log line and the log file name (<name>.log).
+constexpr std::string_view APP_NAME = "SimFy";
+
+} // namespace
 
 /**
  * @brief Application entry point.
@@ -37,7 +45,7 @@
 int main(int argc, char *argv[])
 {
     // First, so Qt's startup messages are logged too; lives until main() returns
-    const EvH::Log::Session logSession("SimFy");
+    const EvH::Log::Session logSession(APP_NAME);
 
     QSurfaceFormat format;
     format.setRenderableType(QSurfaceFormat::OpenGL);

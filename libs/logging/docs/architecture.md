@@ -22,9 +22,14 @@ module:
 ```cpp
 #include <EvH/Log.h>
 
+namespace {
+/// Application name: the tag on every log line and the log file name (<name>.log).
+constexpr std::string_view APP_NAME = "SimFy";
+} // namespace
+
 int main(int argc, char *argv[])
 {
-    const EvH::Log::Session logSession("SimFy"); // before the Qt application object
+    const EvH::Log::Session logSession(APP_NAME); // before the Qt application object
     QGuiApplication app(argc, argv);
     ...
 }
@@ -54,7 +59,9 @@ wrapped in a small type (`Log::Detail::Format`) whose constructor takes
 `std::source_location::current()` as a default argument, which is evaluated
 at the call site.
 
-| Module | Tag |
+Each app declares its name once, as `APP_NAME` in its `main.cpp`:
+
+| Module | Tag (`APP_NAME`) |
 |---|---|
 | SimFy | `SimFy` |
 | master-control-module | `master-control-module` |

@@ -10,9 +10,11 @@
  * @code
  * #include <EvH/Log.h>
  *
+ * constexpr std::string_view APP_NAME = "SimFy"; // declared in the app's main.cpp
+ *
  * int main(int argc, char *argv[])
  * {
- *     const EvH::Log::Session logSession("SimFy"); // first line of main()
+ *     const EvH::Log::Session logSession(APP_NAME); // first line of main()
  *     QGuiApplication app(argc, argv);
  *     ...
  * }
