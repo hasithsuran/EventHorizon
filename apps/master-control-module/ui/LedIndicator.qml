@@ -11,7 +11,7 @@ import QtQuick
 Item {
     id: led
 
-    // Values match the LED register encoding (0..3) and ControlPanel.LedColor
+    // A colour only: what a colour means is decided by the panel using the LED
     enum Color {
         Off,
         Green,

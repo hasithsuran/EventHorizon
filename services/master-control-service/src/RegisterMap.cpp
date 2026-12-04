@@ -15,9 +15,8 @@ RegisterMap::RegisterMap(QObject *parent)
     : QObject(parent)
 {
     using namespace Protocol::Register;
-    for (int i = 0; i < LedCount; ++i) m_regs[LedBase + i] = 0;
-    m_regs[Power] = 0;
-    for (int i = 0; i < ChannelCount; ++i) m_regs[ChannelBase + i] = 0;
+    m_regs[POWER] = 0;
+    for (int i = 0; i < CHANNEL_COUNT; ++i) m_regs[CHANNEL_BASE + i] = 0;
 }
 
 void RegisterMap::write(quint8 reg, quint8 value)

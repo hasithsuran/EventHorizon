@@ -5,7 +5,8 @@
  * @file main.cpp
  * @brief Application entry point.
  *
- * Creates the ControlPanel backend and loads the QML control panel.
+ * Creates the ControlPanel (a client of master-control-service) and loads the
+ * QML control panel.
  */
 
 #include <ControlPanel.h>
@@ -32,8 +33,8 @@ constexpr std::string_view APP_NAME = "master-control-module";
 /**
  * @brief Application entry point.
  *
- * Options:
- * - @c --can-interface <name>  SocketCAN interface to use (default: vcan0)
+ * The panel shows and changes the state of master-control-service, which
+ * owns the CAN bus; start it first with @c scripts/services.sh @c start.
  *
  * @note Do not set an organization domain or desktop file name: Qt derives the
  *       Wayland app_id from them, and the compositor tiles this window by the
@@ -55,16 +56,10 @@ int main(int argc, char *argv[])
     parser.setApplicationDescription(QStringLiteral("EventHorizon master control module"));
     parser.addHelpOption();
     parser.addVersionOption();
-    const QCommandLineOption canOption(
-        QStringLiteral("can-interface"),
-        QStringLiteral("SocketCAN interface to use (default: vcan0)."),
-        QStringLiteral("name"),
-        QStringLiteral("vcan0"));
-    parser.addOption(canOption);
     parser.process(app);
 
     // Declared before the engine so it outlives every QML binding that uses it
-    EvH::MasterControl::ControlPanel panel(parser.value(canOption));
+    EvH::MasterControl::ControlPanel panel;
 
     QQmlApplicationEngine engine;
     // Default import path for qt_add_qml_module resources from Qt 6.5; added for Qt 6.4

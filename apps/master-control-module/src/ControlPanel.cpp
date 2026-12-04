@@ -1,141 +1,149 @@
 // Copyright (c) 2026 Don Hasitha Suran Mahawithana
 // SPDX-License-Identifier: MIT
 
-#include <CanBus.h>
 #include <ControlPanel.h>
+#include <EvH/Ipc.h>
 #include <EvH/Log.h>
-#include <Protocol.h>
-#include <RegisterMap.h>
+#include <QTimer>
+#include <string_view>
+#include <utility>
 
 namespace EvH::MasterControl {
 
-using namespace Protocol;
+static_assert(ControlPanel::Power == static_cast<int>(Api::Subsystem::Power)
+                  && ControlPanel::Power + 1 == Api::SUBSYSTEM_COUNT,
+              "ControlPanel::Subsystem must match Api::Subsystem");
+static_assert(ControlPanel::Fault == static_cast<int>(Api::LinkState::Fault),
+              "ControlPanel::LinkState must match Api::LinkState");
+static_assert(ControlPanel::Critical == static_cast<int>(Api::BatteryLevel::Critical),
+              "ControlPanel::BatteryLevel must match Api::BatteryLevel");
+static_assert(ControlPanel::Solar == static_cast<int>(Api::PowerSourceType::Solar),
+              "ControlPanel::PowerSourceType must match Api::PowerSourceType");
 
-namespace {
-
-bool isLedRegister(quint8 reg)
-{
-    return reg >= Register::LedBase && reg < Register::LedBase + Register::LedCount;
-}
-
-bool isChannelRegister(quint8 reg)
-{
-    return reg >= Register::ChannelBase && reg < Register::ChannelBase + Register::ChannelCount;
-}
-
-/// Two-byte [register, value] payload used by the broadcast and read-response frames.
-QByteArray registerPayload(quint8 reg, quint8 value)
-{
-    QByteArray payload(2, Qt::Uninitialized);
-    payload[0] = static_cast<char>(reg);
-    payload[1] = static_cast<char>(value);
-    return payload;
-}
-
-} // namespace
-
-ControlPanel::ControlPanel(const QString &canInterface, QObject *parent)
+ControlPanel::ControlPanel(QObject *parent)
     : QObject(parent)
-    , m_can(new CanBus(this))
-    , m_regs(new RegisterMap(this))
-    , m_canInterface(canInterface)
+    , m_stateSubscriber(new Ipc::Socket(Ipc::Socket::Type::Subscriber, this))
+    , m_commandPusher(new Ipc::Socket(Ipc::Socket::Type::Pusher, this))
+    , m_timeout(new QTimer(this))
 {
-    connect(m_regs, &RegisterMap::registerChanged, this, &ControlPanel::onRegisterChanged);
-    connect(m_can, &CanBus::frameReceived, this, &ControlPanel::onFrameReceived);
-    connect(m_can, &CanBus::openChanged, this, &ControlPanel::busOnlineChanged);
-    connect(m_can, &CanBus::errorOccurred, this,
-            [](const QString &message) { Log::error("{}", message); });
+    m_timeout->setSingleShot(true);
+    m_timeout->setInterval(Api::STATE_TIMEOUT);
+    connect(m_timeout, &QTimer::timeout, this, [this] {
+        Log::warn("No state from {} for {} ms; showing it offline", Api::SERVICE_NAME,
+                  Api::STATE_TIMEOUT.count());
+        setServiceOnline(false);
+    });
 
-    m_can->open(canInterface);
+    connect(m_stateSubscriber, &Ipc::Socket::received, this, &ControlPanel::onMessage);
+    // ZeroMQ connects (and reconnects) in the background: the service may start later
+    m_stateSubscriber->connect(Api::stateEndpoint());
+    m_commandPusher->connect(Api::commandEndpoint());
+    Log::info("Waiting for {} on {}", Api::SERVICE_NAME, Api::stateEndpoint());
 }
 
 ControlPanel::~ControlPanel() = default;
 
-bool ControlPanel::powerOn() const
-{
-    return m_regs->read(Register::Power).value_or(0) != 0;
-}
-
 QList<bool> ControlPanel::channelStates() const
 {
-    QList<bool> states;
-    states.reserve(Register::ChannelCount);
-    for (int i = 0; i < Register::ChannelCount; ++i)
-        states.append(m_regs->read(Register::ChannelBase + i).value_or(0) != 0);
+    return QList<bool>(m_state.channels.begin(), m_state.channels.end());
+}
+
+QList<int> ControlPanel::subsystemStates() const
+{
+    QList<int> states;
+    states.reserve(Api::SUBSYSTEM_COUNT);
+    for (Api::LinkState state : m_state.subsystems)
+        states.append(m_serviceOnline ? static_cast<int>(state) : Offline);
     return states;
 }
 
-QList<int> ControlPanel::ledColors() const
+int ControlPanel::batteryLevel() const
 {
-    QList<int> colors;
-    colors.reserve(Register::LedCount);
-    for (int i = 0; i < Register::LedCount; ++i) {
-        // Values above Red saturate to Red
-        const quint8 value = m_regs->read(Register::LedBase + i).value_or(0);
-        colors.append(qMin<int>(value, Red));
-    }
-    return colors;
+    return m_serviceOnline ? static_cast<int>(m_state.battery.level) : Unknown;
 }
 
-int ControlPanel::channelCount() const
+int ControlPanel::batteryCharge() const
 {
-    return Register::ChannelCount;
+    return m_serviceOnline ? m_state.battery.charge.value_or(-1) : -1;
 }
 
-int ControlPanel::ledCount() const
+int ControlPanel::powerSourceType() const
 {
-    return Register::LedCount;
+    return m_serviceOnline ? static_cast<int>(m_state.powerSource.type) : UnknownSource;
 }
 
-bool ControlPanel::busOnline() const
+int ControlPanel::powerSourceState() const
 {
-    return m_can->isOpen();
+    return m_serviceOnline ? static_cast<int>(m_state.powerSource.state) : Offline;
+}
+
+int ControlPanel::powerSourceOutput() const
+{
+    return m_serviceOnline ? m_state.powerSource.output.value_or(-1) : -1;
 }
 
 void ControlPanel::setPower(bool on)
 {
-    setSwitchRegister(Register::Power, on);
+    sendCommand(Api::Topic::SET_POWER, Api::encode(Api::SetPower{on}));
 }
 
 void ControlPanel::setChannel(int index, bool on)
 {
-    if (index < 0 || index >= Register::ChannelCount) {
-        Log::warn("setChannel: index {} out of range [0, {})", index, Register::ChannelCount);
+    if (index < 0 || index >= Api::CHANNEL_COUNT) {
+        Log::warn("setChannel: index {} out of range [0, {})", index, Api::CHANNEL_COUNT);
         return;
     }
-    setSwitchRegister(static_cast<quint8>(Register::ChannelBase + index), on);
+    sendCommand(Api::Topic::SET_CHANNEL, Api::encode(Api::SetChannel{index, on}));
 }
 
-void ControlPanel::setSwitchRegister(quint8 reg, bool on)
+void ControlPanel::sendCommand(std::string_view topic, const QByteArray &payload)
 {
-    const quint8 value = on ? 1 : 0;
-    m_regs->write(reg, value);
-    m_can->sendFrame(CanId::SwitchBroadcast, registerPayload(reg, value));
+    if (!m_commandPusher->send(topic, payload))
+        Log::warn("{} is not reachable; '{}' command dropped", Api::SERVICE_NAME, topic);
 }
 
-void ControlPanel::onRegisterChanged(quint8 reg, quint8 /*value*/)
+void ControlPanel::onMessage(const QByteArray &topic, const QByteArray &payload)
 {
-    if (isLedRegister(reg))
-        emit ledColorsChanged();
-    else if (reg == Register::Power)
-        emit powerOnChanged();
-    else if (isChannelRegister(reg))
-        emit channelStatesChanged();
-}
+    if (std::string_view(topic.constData(), static_cast<std::size_t>(topic.size()))
+        != Api::Topic::STATE)
+        return;
 
-void ControlPanel::onFrameReceived(quint32 canId, QByteArray data)
-{
-    if (canId == CanId::WriteRegister && data.size() >= 2) {
-        m_regs->write(static_cast<quint8>(data[0]), static_cast<quint8>(data[1]));
-    } else if (canId == CanId::ReadRequest && data.size() >= 1) {
-        const quint8 reg    = static_cast<quint8>(data[0]);
-        const auto   result = m_regs->read(reg);
-        if (!result.has_value()) {
-            Log::debug("Read request for unknown register 0x{:02X} ignored", reg);
-            return;
-        }
-        m_can->sendFrame(CanId::ReadResponse, registerPayload(reg, *result));
+    const auto state = Api::decodeState(payload);
+    if (!state) {
+        Log::warn("Malformed state from {} ignored: {}", Api::SERVICE_NAME, payload);
+        return;
     }
+    m_timeout->start();
+    applyState(*state);
+    setServiceOnline(true);
+}
+
+void ControlPanel::applyState(const Api::SystemState &state)
+{
+    const Api::SystemState previous = std::exchange(m_state, state);
+    if (state == previous) return;
+    Log::debug("State changed: {}", Api::encode(state));
+
+    if (state.powerOn != previous.powerOn) emit powerOnChanged();
+    if (state.channels != previous.channels) emit channelStatesChanged();
+    if (state.subsystems != previous.subsystems) emit subsystemStatesChanged();
+    if (state.battery != previous.battery) emit batteryChanged();
+    if (state.powerSource != previous.powerSource) emit powerSourceChanged();
+    if (state.canInterface != previous.canInterface) emit canInterfaceChanged();
+    if (state.busOnline != previous.busOnline) emit busOnlineChanged();
+}
+
+void ControlPanel::setServiceOnline(bool online)
+{
+    if (online == m_serviceOnline) return;
+    m_serviceOnline = online;
+    if (online) Log::info("{} is online", Api::SERVICE_NAME);
+    emit serviceOnlineChanged();
+    // These also depend on the service being online
+    emit busOnlineChanged();
+    emit subsystemStatesChanged();
+    emit batteryChanged();
+    emit powerSourceChanged();
 }
 
 } // namespace EvH::MasterControl

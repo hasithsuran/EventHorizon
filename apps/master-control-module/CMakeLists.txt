@@ -30,10 +30,7 @@ qt_add_qml_module(${PROJECT_NAME}
         assets/switch_off.png
         assets/switch_on.png
     SOURCES
-        include/CanBus.h            src/CanBus.cpp
         include/ControlPanel.h      src/ControlPanel.cpp
-        include/Protocol.h
-        include/RegisterMap.h       src/RegisterMap.cpp
     # Tooling only (qmllint, qmlcachegen); runtime resolution is via import paths
     DEPENDENCIES
         QtQuick
@@ -60,6 +57,8 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     Qt6::Quick
     master-control-module-uiplugin
     EvH::Logging
+    EvH::Ipc
+    EvH::MasterControlApi
 )
 
 # Builds target master-control-module-docs (see cmake/DocsGenerator.cmake)

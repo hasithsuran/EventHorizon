@@ -65,6 +65,7 @@ Each app declares its name once, as `APP_NAME` in its `main.cpp`:
 |---|---|
 | SimFy | `SimFy` |
 | master-control-module | `master-control-module` |
+| master-control-service | `master-control-service` |
 | compositor | `compositor` |
 
 ## Levels
