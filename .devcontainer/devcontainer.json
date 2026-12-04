@@ -76,10 +76,14 @@
 	// Uncomment to connect as root instead. More info: https://aka.ms/dev-containers-non-root.
 	"remoteUser": "root",
 	"features": {},
+	// No --network=host: the container has its own network namespace, so the
+	// CAN bus (vcan0) and the IPC endpoints stay inside it. X11 goes through
+	// the mounted socket. --privileged lets postStartCommand create vcan0.
 	"runArgs": ["--privileged",
-    			"--network=host",
     			"--env=DISPLAY",
     			"--volume=/tmp/.X11-unix:/tmp/.X11-unix"],
+	// Create vcan0 inside the container on every start (see scripts/setup-vcan.sh)
+	"postStartCommand": "bash scripts/setup-vcan.sh",
 	"containerEnv": {
 	"DISPLAY": ":10",
 	"TERM": "xterm-256color",

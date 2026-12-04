@@ -1,21 +1,11 @@
 #!/bin/bash
-# setup-vcan.sh — run on host after each reboot
+# host_setup.sh — run on the host (not in the container) after each reboot.
+#
+# Only the GUI needs host setup: let the dev container's apps open windows on
+# the host's X11 display. CAN needs nothing on the host any more: vcan0 is
+# created inside the container (scripts/setup-vcan.sh) and is not visible here.
 
 set -e
 
-sudo modprobe vcan
-
-if ip link show vcan0 &>/dev/null; then
-    echo "vcan0 already exists, bringing up..."
-    sudo ip link set up vcan0
-else
-    sudo ip link add dev vcan0 type vcan
-    sudo ip link set up vcan0
-fi
-
-ip link show vcan0
-echo "vcan0 is ready"
-
-
-#enable x11 window forwarding
+# Allow local containers to connect to the X server
 xhost +local:docker

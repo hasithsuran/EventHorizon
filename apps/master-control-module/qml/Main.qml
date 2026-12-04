@@ -4,11 +4,18 @@
 // Master control panel window.
 //
 //   left column : POWER flip switch, CH 1..CH 4 bat switches, build/bus info
-//   right column: L1..L4 status LEDs
+//   right column: status LEDs in three groups
+//     CONTROL    SYS (service reachable), CAN (bus online), PWR (power switch)
+//     SUBSYSTEMS REMS, RAD, THRM, ARM, MOB: link state of each controller
+//     POWER      BATT (charge level), GEN (primary power source: RTG or solar
+//                array, as reported by the power controller)
 //
-// All state comes from `panel` (ControlPanel, the C++ backend). Controls only
-// request changes; the backend updates the register map and the bindings
-// below reflect it, whether the change came from the UI or over CAN.
+// All state comes from `panel` (ControlPanel), which mirrors the state of
+// master-control-service. The service reports states (online, fault, low,
+// ...); which colour an LED shows for a state is decided here, in the
+// *Color() functions below. Controls only request changes; the service
+// updates its register map and the bindings below reflect it, whether the
+// change came from the UI or over CAN.
 //
 // The window is 280 px wide (the compositor tiles it in a 280 px column) and
 // may be given any height.
@@ -26,6 +33,39 @@ Window {
 
     required property ControlPanel panel
     required property string buildDate
+
+    // --- State -> LED colour -------------------------------------------------
+
+    // Offline: off; online: green; warning: amber; fault: red
+    function linkColor(state: int): int {
+        switch (state) {
+        case ControlPanel.Online:
+            return UI.LedIndicator.Green
+        case ControlPanel.Warning:
+            return UI.LedIndicator.Amber
+        case ControlPanel.Fault:
+            return UI.LedIndicator.Red
+        default:
+            return UI.LedIndicator.Off
+        }
+    }
+
+    function subsystemColor(subsystem: int): int {
+        return linkColor(panel.subsystemStates[subsystem] ?? ControlPanel.Offline)
+    }
+
+    // Charge level, made worse by a warning or fault of the power controller:
+    // unknown: off; normal: green; low: amber; critical: red
+    function batteryColor(): int {
+        const powerLink = panel.subsystemStates[ControlPanel.Power] ?? ControlPanel.Offline
+        if (panel.batteryLevel === ControlPanel.Critical || powerLink === ControlPanel.Fault)
+            return UI.LedIndicator.Red
+        if (panel.batteryLevel === ControlPanel.Low || powerLink === ControlPanel.Warning)
+            return UI.LedIndicator.Amber
+        if (panel.batteryLevel === ControlPanel.Normal)
+            return UI.LedIndicator.Green
+        return UI.LedIndicator.Off
+    }
 
     width: 280
     minimumWidth: 280
@@ -47,6 +87,45 @@ Window {
         color: "#555555"
         font.pointSize: 7
         font.letterSpacing: 1
+    }
+
+    // Heading above a group of LEDs
+    component GroupLabel: Text {
+        topPadding: 10
+        bottomPadding: 0
+        color: "#6f6f6f"
+        font.pointSize: 6
+        font.letterSpacing: 2
+    }
+
+    // One LED with its label on the right and an optional detail line below the label
+    component StatusLed: Row {
+        id: statusLed
+
+        required property string label
+        property int ledColor: UI.LedIndicator.Off
+        property string detail: ""
+
+        spacing: 4
+
+        UI.LedIndicator {
+            color: statusLed.ledColor
+            Accessible.name: statusLed.label
+        }
+
+        Column {
+            anchors.verticalCenter: parent.verticalCenter
+
+            PanelLabel {
+                text: statusLed.label
+            }
+
+            FooterText {
+                visible: statusLed.detail !== ""
+                text: statusLed.detail
+                color: "#808080"
+            }
+        }
     }
 
     Rectangle {
@@ -129,8 +208,9 @@ Window {
 
             FooterText {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: root.panel.busOnline ? qsTr("CAN %1 online").arg(root.panel.canInterface)
-                                           : qsTr("CAN %1 offline").arg(root.panel.canInterface)
+                text: !root.panel.serviceOnline ? qsTr("Service offline")
+                      : root.panel.busOnline ? qsTr("CAN %1 online").arg(root.panel.canInterface)
+                                             : qsTr("CAN %1 offline").arg(root.panel.canInterface)
                 color: root.panel.busOnline ? "#555555" : "#c8821e"
             }
 
@@ -154,33 +234,65 @@ Window {
             id: ledColumn
 
             x: 8
-            y: 24
-            width: 26
-            spacing: 2
+            y: 24 - 10 // the first GroupLabel's topPadding
+            spacing: 6 // keeps the glow of neighbouring LEDs apart
 
-            Repeater {
-                model: root.panel.ledCount
+            GroupLabel { text: qsTr("CONTROL") }
 
-                Column {
-                    id: ledCell
+            StatusLed {
+                label: qsTr("SYS")
+                ledColor: root.panel.serviceOnline ? UI.LedIndicator.Green : UI.LedIndicator.Red
+            }
+            StatusLed {
+                label: qsTr("CAN")
+                ledColor: !root.panel.serviceOnline ? UI.LedIndicator.Off
+                          : root.panel.busOnline ? UI.LedIndicator.Green : UI.LedIndicator.Red
+            }
+            StatusLed {
+                label: qsTr("PWR")
+                ledColor: root.panel.serviceOnline && root.panel.powerOn ? UI.LedIndicator.Green
+                                                                         : UI.LedIndicator.Off
+            }
 
-                    required property int index
+            GroupLabel { text: qsTr("SUBSYSTEMS") }
 
-                    width: parent.width
-                    spacing: 2
-                    bottomPadding: 8
+            StatusLed {
+                label: qsTr("REMS")
+                ledColor: root.subsystemColor(ControlPanel.Rems)
+            }
+            StatusLed {
+                label: qsTr("RAD")
+                ledColor: root.subsystemColor(ControlPanel.Rad)
+            }
+            StatusLed {
+                label: qsTr("THRM")
+                ledColor: root.subsystemColor(ControlPanel.Thermal)
+            }
+            StatusLed {
+                label: qsTr("ARM")
+                ledColor: root.subsystemColor(ControlPanel.Arm)
+            }
+            StatusLed {
+                label: qsTr("MOB")
+                ledColor: root.subsystemColor(ControlPanel.Mobility)
+            }
 
-                    UI.LedIndicator {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        color: root.panel.ledColors[ledCell.index] ?? UI.LedIndicator.Off
-                        Accessible.name: qsTr("L%1").arg(ledCell.index + 1)
-                    }
+            GroupLabel { text: qsTr("POWER") }
 
-                    PanelLabel {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        text: qsTr("L%1").arg(ledCell.index + 1)
-                    }
-                }
+            StatusLed {
+                label: qsTr("BATT")
+                ledColor: root.batteryColor()
+                detail: root.panel.batteryCharge >= 0 ? qsTr("%1 %").arg(root.panel.batteryCharge)
+                                                      : ""
+            }
+            StatusLed {
+                // Named after the reported source type
+                label: root.panel.powerSourceType === ControlPanel.Rtg ? qsTr("RTG")
+                       : root.panel.powerSourceType === ControlPanel.Solar ? qsTr("SOLAR")
+                                                                           : qsTr("GEN")
+                ledColor: root.linkColor(root.panel.powerSourceState)
+                detail: root.panel.powerSourceOutput >= 0 ? qsTr("%1 W").arg(root.panel.powerSourceOutput)
+                                                          : ""
             }
         }
     }

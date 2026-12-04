@@ -13,10 +13,12 @@ A compact, dark-themed desktop control panel built with Qt6. Designed for embedd
 **Features:**
 - **Power flip switch** — animated side-to-side toggle with ON/OFF labels
 - **4 channel bat switches** — image-based toggle switches with per-channel labels
-- **4 LED indicators** — L1–L4 with full glow rendering in green, amber, and red
+- **Status LEDs** — control state (SYS, CAN, PWR), link state of the vehicle controllers
+  (REMS, RAD, THRM, ARM, MOB) and power (BATT, and RTG or SOLAR for the power source), with
+  glow rendering in green, amber and red
 - **Dark gradient UI** — no-chrome window with a brushed steel aesthetic
 - Smooth switch animations with 150 ms easing
-- CAN bus integration — LEDs driven by register writes, switch states broadcast on change
+- CAN bus integration — controllers monitored by heartbeat, switch states broadcast on change
 
 </td>
 <td valign="top" width="40%">
@@ -33,9 +35,13 @@ A compact, dark-themed desktop control panel built with Qt6. Designed for embedd
 
 - Qt 6.4 or later (Qml, Quick for master-control-module and SimFy; OpenGL for SimFy; WaylandCompositor for compositor)
 - CMake 3.20+
-- spdlog 1.10+ (logging, all apps)
+- spdlog 1.10+ (logging, all apps and services)
+- ZeroMQ: libzmq 4.3+ and cppzmq 4.9+ (messaging between apps and services)
 - C++17
-- Linux kernel with SocketCAN (`vcan` module)
+- Linux kernel with SocketCAN (`vcan` module; the kernel loads it on demand)
+
+Everything builds and runs in the dev container (`.devcontainer/`), which has all of these.
+The only host setup is `./host_setup.sh` (X11 access for the windows); see [setup-guide.md](setup-guide.md).
 
 ---
 
@@ -48,11 +54,18 @@ cmake --build build
 
 ## Run
 
+Start the background services first, then the apps:
+
 ```bash
+scripts/services.sh start                                 # master-control-service (creates vcan0 if needed)
 ./build/apps/compositor/compositor                        # both apps side by side in one window
 ./build/apps/master-control-module/master-control-module  # or each app on its own
 ./build/apps/SimFy/SimFy
+scripts/services.sh status                                # or: stop, restart
 ```
+
+master-control-service owns the CAN bus and the register map; the master-control-module panel
+shows and changes its state over ZeroMQ, and shows "Service offline" while it is not running.
 
 ## Logging
 
@@ -120,16 +133,21 @@ is in [ADR 0009](docs/adr/0009-semantic-versioning.md).
 
 ## CAN Protocol
 
-All communication uses a simple register-based protocol over SocketCAN.
+master-control-service serves a simple register-based protocol over SocketCAN. The bus
+(`vcan0`) exists only inside the dev container: modules and services there share it, the host
+cannot see it.
 
 ### CAN IDs
 
 | CAN ID  | Direction           | Purpose                        |
 |---------|---------------------|--------------------------------|
-| `0x100` | host → EventHorizon | Write register                 |
-| `0x101` | host → EventHorizon | Read register request          |
-| `0x102` | EventHorizon → host | Read register response         |
-| `0x200` | EventHorizon → host | Switch state broadcast         |
+| `0x100` | any node → service  | Write register                 |
+| `0x101` | any node → service  | Read register request          |
+| `0x102` | service → all nodes | Read register response         |
+| `0x200` | service → all nodes | Switch state broadcast         |
+| `0x300` | power controller → all nodes | Battery status        |
+| `0x301` | power controller → all nodes | Power source status   |
+| `0x701`–`0x706` | controller → all nodes | Heartbeat (`0x700` + node ID) |
 
 ### Message Format
 
@@ -156,14 +174,47 @@ Byte 0 — register address (0x10–0x14)
 Byte 1 — new value (0=Off, 1=On)
 ```
 
+**Battery status (`0x300`):**
+```
+Byte 0 — state of charge in % (0–100)
+```
+
+**Power source status (`0x301`):**
+```
+Byte 0    — source type (1=RTG, e.g. an MMRTG; 2=Solar array; anything else = unknown)
+Byte 1    — health (0=OK, 1=Warning, 2 or more=Fault)
+Bytes 2–3 — electrical output in W, unsigned 16-bit, little-endian
+```
+
+**Heartbeat (`0x700` + node ID):**
+```
+Byte 0 — health (0=OK, 1=Warning, 2 or more=Fault; no byte = OK)
+```
+
+Every controller sends a heartbeat every second. master-control-service reports a controller
+whose last heartbeat is older than 3 s as `offline`; the same applies to the battery and power
+source status (`unknown`). The battery level is `critical` below 10 %, `low` below 30 %,
+`normal` otherwise.
+
+The power source (RTG or solar array) and the batteries have no controller of their own: as on
+Curiosity, the power controller measures them and reports both. It decides the source's health,
+e.g. a warning when the output no longer covers the load.
+
+### Node IDs
+
+| Node ID | Heartbeat ID | Controller                              | Reported as |
+|---------|--------------|-----------------------------------------|-------------|
+| `0x01`  | `0x701`      | REMS weather station                    | `rems`      |
+| `0x02`  | `0x702`      | RAD radiation detector                  | `rad`       |
+| `0x03`  | `0x703`      | Thermal controller                      | `thermal`   |
+| `0x04`  | `0x704`      | Robotic arm controller                  | `arm`       |
+| `0x05`  | `0x705`      | Rocker-bogie motor controller           | `mobility`  |
+| `0x06`  | `0x706`      | Power controller (sends `0x300`, `0x301`) | `power`   |
+
 ### Register Map
 
 | Register | Description          | Access | Values                              |
 |----------|----------------------|--------|-------------------------------------|
-| `0x00`   | LED L1 color         | R/W    | 0=Off  1=Green  2=Amber  3=Red      |
-| `0x01`   | LED L2 color         | R/W    | 0=Off  1=Green  2=Amber  3=Red      |
-| `0x02`   | LED L3 color         | R/W    | 0=Off  1=Green  2=Amber  3=Red      |
-| `0x03`   | LED L4 color         | R/W    | 0=Off  1=Green  2=Amber  3=Red      |
 | `0x10`   | Power switch state   | R      | 0=Off  1=On                         |
 | `0x11`   | CH1 switch state     | R      | 0=Off  1=On                         |
 | `0x12`   | CH2 switch state     | R      | 0=Off  1=On                         |
@@ -172,19 +223,21 @@ Byte 1 — new value (0=Off, 1=On)
 
 ---
 
-## Virtual CAN Setup (host)
+## Virtual CAN (inside the container)
 
-Run once after boot:
+`vcan0` is created when the dev container starts (`postStartCommand`, running
+[scripts/setup-vcan.sh](scripts/setup-vcan.sh)), and again by `scripts/services.sh start` if it is
+missing. To create it by hand:
 
 ```bash
-sudo modprobe vcan
-sudo ip link add dev vcan0 type vcan
-sudo ip link set up vcan0
+scripts/setup-vcan.sh
 ```
 
 ---
 
-## Host Commands
+## CAN Commands (inside the container)
+
+Run these in a terminal inside the dev container, with `scripts/services.sh start` done.
 
 ### Monitor all CAN traffic
 
@@ -192,36 +245,31 @@ sudo ip link set up vcan0
 candump vcan0
 ```
 
-### Set LED colors
+### Simulate controllers
+
+Heartbeats must repeat, or the controller drops back to offline after 3 s:
 
 ```bash
-# L1 green
-cansend vcan0 100#00.01
-
-# L2 amber
-cansend vcan0 100#01.02
-
-# L3 red
-cansend vcan0 100#02.03
-
-# L4 off
-cansend vcan0 100#03.00
+# REMS OK, thermal controller warning, mobility fault, power controller OK at 22 % charge,
+# with an RTG producing 98 W (0x0062)
+while true; do
+    cansend vcan0 701#00
+    cansend vcan0 703#01
+    cansend vcan0 705#02
+    cansend vcan0 706#00
+    cansend vcan0 300#16
+    cansend vcan0 301#01.00.62.00
+    sleep 1
+done
 ```
 
-### Turn all LEDs off
+On the panel, REMS turns green, THRM amber, MOB red, BATT amber (low, 22 %) and RTG green
+(98 W). Stop the loop and they go dark again after 3 s.
+
+### Set the power switch over CAN
 
 ```bash
-cansend vcan0 100#00.00
-cansend vcan0 100#01.00
-cansend vcan0 100#02.00
-cansend vcan0 100#03.00
-```
-
-### Read LED state
-
-```bash
-# Request L1 color — response arrives on 0x102
-cansend vcan0 101#00
+cansend vcan0 100#10.01
 ```
 
 ### Read switch states
@@ -251,6 +299,9 @@ candump vcan0 | grep " 102"
 
 ### Simulate a switch broadcast (for testing)
 
+Other nodes on the bus see these frames; master-control-service itself ignores them (it only
+sends 0x200).
+
 ```bash
 # Simulate power switch turned on
 cansend vcan0 200#10.01
@@ -264,24 +315,24 @@ cansend vcan0 200#13.00
 ## Project Structure
 
 ```
-apps/master-control-module/
-├── CMakeLists.txt
-├── include/
-│   ├── CanBus.h               — SocketCAN integration (QSocketNotifier)
-│   ├── ControlPanel.h         — controller exposed to QML (owns CanBus + RegisterMap)
-│   ├── Protocol.h             — CAN IDs and register addresses
-│   └── RegisterMap.h          — virtual register map
-├── src/                       — implementations + main.cpp
-├── qml/
-│   └── Main.qml               — control panel window
-├── ui/                        — QML module EvH.MasterControl.UI
-│   ├── FlipSwitch.qml         — animated horizontal flip switch
-│   ├── ImageToggleSwitch.qml  — PNG-based bat switch
-│   └── LedIndicator.qml       — glowing LED bulb
-└── assets/                    — switch images
+apps/
+├── compositor/                — Wayland compositor hosting the apps
+├── master-control-module/     — control panel UI (QML), a client of master-control-service
+└── SimFy/                     — 3D world simulator
+services/
+└── master-control-service/    — headless master control ECU
+    ├── include/, src/         — CanBus, RegisterMap, SubsystemMonitor, Protocol.h (CAN), MasterControlService
+    └── api/                   — master-control-api: IPC endpoints and JSON messages (shared with the panel)
+libs/
+├── ipc/                       — EvH::Ipc: ZeroMQ sockets in the Qt event loop
+└── logging/                   — EvH::Logging: spdlog, one tagged logger per app/service
+scripts/
+├── services.sh                — start | stop | restart | status of the background services
+└── setup-vcan.sh              — creates vcan0 inside the container
 ```
 
-See [apps/master-control-module/docs/architecture.md](apps/master-control-module/docs/architecture.md) for the design.
+Each component's design is in its `docs/architecture.md`, for example
+[services/master-control-service/docs/architecture.md](services/master-control-service/docs/architecture.md).
 
 ---
 

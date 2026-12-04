@@ -23,8 +23,8 @@ namespace EvH::MasterControl {
  * errorOccurred() before anything can fail. The socket is non-blocking;
  * received frames are drained from the event loop via QSocketNotifier.
  *
- * Every received frame is logged on the @c evh.mcm.can category at debug
- * level. Silence it with @c QT_LOGGING_RULES="evh.mcm.can.debug=false".
+ * Every received frame is logged at trace level
+ * (@c SPDLOG_LEVEL=master-control-service=trace).
  */
 class CanBus : public QObject
 {

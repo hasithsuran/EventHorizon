@@ -23,8 +23,8 @@ namespace EvH::MasterControl {
  * actually changes, avoiding spurious UI updates.
  *
  * Registers are pre-populated at construction:
- * - 0x00–0x03: control registers
- * - 0x10–0x14: status registers
+ * - 0x10: power switch state
+ * - 0x11–0x14: channel switch states
  *
  * @note This class is a pure data model.
  */

@@ -17,6 +17,10 @@ that supersedes the old one.
 | [0008](0008-simfy-sun-shadow-mapping.md) | Directional sun with shadow-mapped rover and dust shadows | Accepted |
 | [0009](0009-semantic-versioning.md) | Semantic versioning with one project-wide version | Accepted |
 | [0010](0010-logging-with-spdlog.md) | Logging with spdlog, one tagged logger per module | Accepted |
+| [0011](0011-can-inside-the-dev-container.md) | Keep the CAN bus inside the dev container | Accepted |
+| [0012](0012-master-control-service-and-zeromq-ipc.md) | master-control-service, ZeroMQ between processes, launch control script | Accepted |
+| [0013](0013-subsystem-states-not-led-colours.md) | master-control-service reports subsystem states, the panel responsible for various visualizations | Accepted |
+| [0014](0014-virtual-ecu-firmware-and-rv32-emulator.md) | Virtual ECU firmware on a custom RV32 emulator written in C | Proposed, deferred |
 
 To add a record, copy the newest one, take the next number, add a row
 here, and add a `\subpage` line to [nav.dox](nav.dox) so the record is

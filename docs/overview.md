@@ -11,12 +11,19 @@ services.
 | Component | Description |
 |-----------|-------------|
 | <a href="../SimFy/html/index.html">SimFy</a> | 3D world and vehicle model rendering (key classes: SceneView, SceneRenderer, Model) |
-| <a href="../master-control-module/html/index.html">master-control-module</a> | Central Domain Controller — decision making and arbitration (key classes: RegisterMap, CanBus) |
+| <a href="../master-control-module/html/index.html">master-control-module</a> | Control panel UI of the Central Domain Controller; a client of master-control-service (key class: ControlPanel) |
+| <a href="../master-control-service/html/index.html">master-control-service</a> | Headless master control ECU: register map and CAN register protocol on vcan0, subsystem monitoring by CAN heartbeat, battery and power source status, IPC interface for clients (key classes: MasterControlService, RegisterMap, SubsystemMonitor, CanBus) |
 | <a href="../compositor/html/index.html">compositor</a> | Wayland compositor that hosts SimFy and master-control-module side by side (key class: ClientLauncher) |
+| <a href="../ipc/html/index.html">ipc</a> | Shared library: ZeroMQ messaging between processes inside the container (key class: EvH::Ipc::Socket) |
 | <a href="../logging/html/index.html">logging</a> | Shared library: module-tagged spdlog logging to the terminal and a rotating log file per module (key class: EvH::Log::Session) |
 | [configurator](../configurator/docs/) | Add/configure control module software components and types |
 
 ## High-Level Topology
+
+Everything runs in the dev container. The CAN bus (`vcan0`) and the ZeroMQ endpoints exist only
+inside it (see [ADR 0011](adr/0011-can-inside-the-dev-container.md) and
+[ADR 0012](adr/0012-master-control-service-and-zeromq-ipc.md)). Background services are started
+with `scripts/services.sh start`.
 
 ~~~
 ┌─────────────┐     ┌────────────────────────┐     ┌───────────────┐

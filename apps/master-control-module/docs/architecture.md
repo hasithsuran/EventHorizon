@@ -4,27 +4,33 @@
 
 ## Overview
 
-The master control module is EventHorizon's Central Domain Controller (CDC). It
-owns the ECU register space, exchanges register traffic with other nodes over
-SocketCAN (`vcan0` by default), and provides a Qt Quick (QML) control panel for
-driving and observing the register state.
+The master control module is the control panel of EventHorizon's Central
+Domain Controller (CDC): a Qt Quick (QML) window with the power and channel
+switches of the master control ECU, and status LEDs for the control state,
+the vehicle controllers and the power supply.
 
-The application is split into a C++ backend and a QML front end:
+The ECU itself runs headless in
+<a href="../../master-control-service/html/index.html">master-control-service</a>,
+which owns the register map and the CAN bus. The panel is a client of that
+service over ZeroMQ (EvH::Ipc): it shows the state the service publishes, and
+sends it commands when a switch is flipped. It has no CAN code and no state of
+its own. See
+<a href="../../html/md_docs_adr_0012_master_control_service_and_zeromq_ipc.html">ADR 0012</a>.
 
-- **Backend (C++)** — protocol, CAN I/O and the register map. No UI code.
-- **Front end (QML)** — the panel window and a small library of hardware-style
-  controls. It only binds to backend properties and calls backend methods.
+- **Backend (C++)**: ControlPanel, the IPC client. No UI code.
+- **Front end (QML)**: the panel window and a small library of hardware-style
+  controls. It only binds to ControlPanel properties and calls its methods.
 
 ## Components
 
 | Part | Kind | Role |
 |------|------|------|
-| RegisterMap | C++ | Data model for the 8-bit register space; emits a change signal only when a value actually changes. Single source of truth for all UI state |
-| CanBus | C++ | Non-blocking SocketCAN wrapper: sends raw frames and emits received frames, errors and open/closed state |
-| ControlPanel | C++ (QML type) | Controller: owns CanBus and RegisterMap, handles register write/read requests, and exposes power/channel/LED state to QML as properties |
-| Protocol.h | C++ | CAN IDs and register addresses |
-| `qml/Main.qml` | QML | Panel window: layout, labels, footer; binds controls to ControlPanel |
+| ControlPanel | C++ (QML type) | IPC client of master-control-service: mirrors its published state as properties (power, channels, subsystem link states, battery, power source, CAN status, service online) and sends setPower/setChannel commands |
+| `qml/Main.qml` | QML | Panel window: layout, labels, footer; binds controls to ControlPanel; maps states to LED colours |
 | `EvH.MasterControl.UI` | QML module | Reusable controls in `ui/`: FlipSwitch, ImageToggleSwitch, LedIndicator |
+
+The message format comes from `master-control-api` (`MasterControl/Api.h`), the
+service's API library, so the panel and the service always agree on it.
 
 ## QML modules
 
@@ -40,41 +46,58 @@ Both modules are compiled with `qmlcachegen` and embedded as resources under
 ## Data Flow
 
 ```
- CAN bus (vcan0)                                            QML (Main.qml)
-       │                                                      │       ▲
-       ▼ frameReceived()                    setPower()        │       │ property bindings
-  ┌─────────┐  write / read req   ┌──────────────┐ ◀─────────┘       │ (powerOn, channelStates,
-  │ CanBus  │ ──────────────────▶ │ ControlPanel │ ──────────────────┘  ledColors, busOnline)
-  │         │ ◀────────────────── │              │
-  └─────────┘ sendFrame()         └──────────────┘
-                                     │      ▲
-                             write() │      │ registerChanged()
-                                     ▼      │
-                                  ┌─────────────┐
-                                  │ RegisterMap │
-                                  └─────────────┘
+ master-control-service                                     QML (Main.qml)
+ (register map, CAN bus)                                       │       ▲
+       │ state (PUB, on change and every 1 s)  setPower()     │       │ property bindings
+       ▼                                        setChannel()   │       │ (powerOn, channelStates,
+  ┌──────────────┐ ◀─────────────────────────────────────────┘       │  subsystemStates, battery*, powerSource*,
+  │ ControlPanel │ ───────────────────────────────────────────────────┘  busOnline, serviceOnline)
+  └──────────────┘
+       │ setPower / setChannel (PUSH)
+       ▼
+ master-control-service
 ```
 
-The controls are *controlled components*: a click emits `toggleRequested(on)`
-and the control only moves once the backend has updated the register and the
-bound property changes. The panel therefore always shows the register map, also
-when a register is written over CAN (`0x100`).
+The controls are *controlled components*: a click emits `toggleRequested(on)`,
+ControlPanel sends the command, and the control only moves once the service's
+next state confirms it. The panel therefore always shows the service's
+register map, also when a register is written over CAN (`0x100`).
 
-## Runtime options and logging
+If no state arrives for 3 s, `serviceOnline` turns false and the footer shows
+"Service offline"; the panel reconnects by itself when the service is back.
+Commands sent while the service is down are dropped and logged.
 
-| Option | Default | Meaning |
-|--------|---------|---------|
-| `--can-interface <name>` | `vcan0` | SocketCAN interface. If it is missing the panel still runs and shows "CAN … offline" |
+## Status LEDs
 
-| Logging category | Content |
-|------------------|---------|
-| `evh.mcm.can` | Interface open/errors; every received frame at debug level |
-| `evh.mcm.panel` | Controller warnings (CAN errors, bad requests) |
+master-control-service reports states, not colours (see
+<a href="../../html/md_docs_adr_0013_subsystem_states_not_led_colours.html">ADR 0013</a>).
+The panel decides what each LED shows, in the `*Color()` functions of
+`Main.qml`. ControlPanel exposes the states as the enums `ControlPanel.Subsystem`,
+`ControlPanel.LinkState`, `ControlPanel.BatteryLevel` and
+`ControlPanel.PowerSourceType`; while the service is offline, every subsystem
+and the power source read `Offline`, the battery `Unknown`.
 
-Example: `QT_LOGGING_RULES="evh.mcm.can.debug=false" ./master-control-module`.
-Some distributions (e.g. Fedora) disable debug output by default and send Qt
-logs to the journal; use `QT_LOGGING_RULES="evh.*.debug=true"` and
-`QT_FORCE_STDERR_LOGGING=1` to see them on the terminal.
+| Group | LED | Off | Green | Amber | Red |
+|-------|-----|-----|-------|-------|-----|
+| CONTROL | SYS | — | service online | — | service offline |
+| CONTROL | CAN | service offline | CAN bus online | — | CAN bus offline |
+| CONTROL | PWR | power off (or service offline) | power on | — | — |
+| SUBSYSTEMS | REMS, RAD, THRM, ARM, MOB | offline | online | warning | fault |
+| POWER | BATT | unknown | normal | low, or power controller warning | critical, or power controller fault |
+| POWER | RTG / SOLAR / GEN | not reported | online | warning | fault |
+
+BATT shows the state of charge in % below its label. The power source LED is
+labelled after the reported type (RTG, SOLAR, or GEN while unknown) and shows
+its output in W.
+
+## Running and logging
+
+Start the service first (`scripts/services.sh start`), then the panel, alone or
+through the compositor. The panel has no CAN options: the CAN interface is a
+master-control-service option.
+
+Logs go to `~/.local/state/EventHorizon/logs/master-control-module.log`. Each
+state change is logged at debug level, a lost service as a warning.
 
 ## Compositor integration
 

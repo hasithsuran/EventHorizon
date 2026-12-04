@@ -10,6 +10,29 @@ Design decisions behind these changes are recorded in [docs/adr](docs/adr/README
 
 ### Added
 
+- master-control-service (`services/master-control-service`): the master
+  control ECU, headless. It owns the register map and serves the CAN register
+  protocol on `vcan0` (unchanged on the wire), and publishes the panel state
+  over ZeroMQ. If `vcan0` is missing it keeps running and retries every 5 s.
+  See [ADR 0012](docs/adr/0012-master-control-service-and-zeromq-ipc.md).
+- master-control-service monitors the vehicle controllers by CAN heartbeat
+  (`0x700` + node ID, `[health]`): REMS, RAD, thermal, robotic arm, mobility
+  (rocker-bogie motors) and power. Each is reported as `offline`, `online`,
+  `warning` or `fault`; no heartbeat for 3 s is `offline`. The power
+  controller also reports the battery (`0x300`, `[charge %]`) as `normal`,
+  `low` (< 30 %), `critical` (< 10 %) or `unknown`, and the primary power
+  source (`0x301`, `[type, health, output W]`): an RTG or a solar array. See
+  [ADR 0013](docs/adr/0013-subsystem-states-not-led-colours.md).
+- master-control-module: status LEDs in three groups: CONTROL (SYS, CAN,
+  PWR), SUBSYSTEMS (REMS, RAD, THRM, ARM, MOB) and POWER (BATT with the
+  charge in %, and the power source, labelled RTG or SOLAR, with its output
+  in W). They replace L1–L4.
+- `scripts/services.sh start|stop|restart|status`: starts and stops all
+  background services (currently master-control-service).
+- `scripts/setup-vcan.sh`: creates `vcan0` inside the dev container; runs on
+  every container start.
+- `libs/ipc` (`EvH::Ipc`): ZeroMQ messaging between processes in the
+  container, on endpoints that do not reach the host.
 - Logging for all apps (spdlog, new `libs/logging`): each app logs to the
   terminal (colored) and to `~/.local/state/EventHorizon/logs/<app>.log`
   (rotated at 10 MiB, 5 files kept), every line tagged with the app name
@@ -59,6 +82,15 @@ Design decisions behind these changes are recorded in [docs/adr](docs/adr/README
 
 ### Changed
 
+- master-control-module is now only the control panel: it shows the state of
+  master-control-service and sends it the switch commands, and shows
+  "Service offline" while the service is not running. Start the service first
+  with `scripts/services.sh start`.
+- The CAN bus exists only inside the dev container: the container no longer
+  uses the host network (`--network=host` removed), and `vcan0` is created
+  inside it. CAN tools (`candump`, `cansend`) are run in the container. See
+  [ADR 0011](docs/adr/0011-can-inside-the-dev-container.md).
+- `host_setup.sh` only grants X11 access now; CAN needs no host setup.
 - SimFy loads the model on a worker thread instead of inside the first rendered
   frame: the window appears immediately and the model is on screen after
   ~330 ms instead of ~450 ms (warm launch under the compositor, dev container).
@@ -83,6 +115,14 @@ Design decisions behind these changes are recorded in [docs/adr](docs/adr/README
 
 ### Removed
 
+- master-control-service: the LED colour registers `0x00`–`0x03` and the
+  `leds` field of its IPC state (now `SystemState`, was `PanelState`). The
+  service reports states and the panel chooses the colours. Breaking for CAN
+  scripts that wrote those registers.
+- master-control-module: `--can-interface` option (now an option of
+  master-control-service), and its own CAN and register-map code.
+- Host CAN setup (`modprobe vcan`, host `vcan0`, systemd-networkd files) from
+  `host_setup.sh` and the setup guide.
 - master-control-module: Qt Widgets UI (`MainWindow` and the widget-based
   `FlipSwitch`, `ImageToggleSwitch` and `LedIndicator`) and its Qt Widgets
   dependency.

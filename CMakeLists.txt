@@ -13,8 +13,8 @@ set(DOXYGEN_OUTPUT_DIR ${CMAKE_BINARY_DIR}/docs)
 include(${CMAKE_SOURCE_DIR}/cmake/DocsGenerator.cmake)
 
 add_subdirectory(libs)
+add_subdirectory(services) # before apps: apps link service API libraries
 add_subdirectory(apps)
-add_subdirectory(services)
 
 if(DOXYGEN_FOUND)
     # Collect component tag files so the root pages link into component docs
