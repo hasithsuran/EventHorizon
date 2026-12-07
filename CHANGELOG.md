@@ -47,8 +47,9 @@ Design decisions behind these changes are recorded in [docs/adr](docs/adr/README
   open it. Opening a project switches to the Simulation view, which now holds
   the master-control-module and SimFy windows. 3D World, Instrumentation and
   Settings show a placeholder.
-- compositor: Android-style (Material 3) navigation bar along the bottom of the
-  window with Home, 3D World, Instrumentation, Simulation and Settings. Icons
+- compositor: floating navigation bar near the bottom of the window, on top of
+  the current view, with ribbon-style square buttons (label on top, icon
+  underneath): Home, 3D World, Instrumentation, Simulation and Settings. Icons
   are placeholders from the Adwaita icon theme.
 - SimFy: CMake option `SIMFY_GPU_PROFILER` (off by default) builds in a GPU
   profiler that logs the GPU time of each render pass (shadow depth, dust

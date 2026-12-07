@@ -1,10 +1,11 @@
 // Copyright (c) 2026 Don Hasitha Suran Mahawithana
 // SPDX-License-Identifier: MIT
 
-// One destination of the NavigationBar, laid out per the Material 3 navigation
-// bar spec: a 24 px icon inside a 64 x 32 pill-shaped active indicator, with a
-// 12 px label underneath. `checked` marks the selected destination; the
-// indicator grows out from the icon when it becomes selected.
+// One destination of the NavigationBar: a near-square ribbon button, laid out
+// after the command ribbons of desktop CAD tools: the label on top, a 24 px
+// icon underneath. The button is at least 64 x 64 and grows sideways to fit
+// its label. `checked` marks the selected destination with a filled rounded
+// background; hover and press show a translucent state layer.
 //
 // Set `icon.name` to a freedesktop theme icon or `icon.source` to an image
 // (prefer monochrome icons: they are tinted with the M3 icon colours).
@@ -22,8 +23,10 @@ T.AbstractButton {
     property color activeLabelColor
     property color inactiveColor
 
-    implicitWidth: 80
-    implicitHeight: 80
+    readonly property color contentColor: checked ? activeIconColor : inactiveColor
+
+    implicitWidth: Math.max(64, Math.ceil(labelMetrics.advanceWidth) + 20)
+    implicitHeight: 64
     padding: 0
 
     // Clicking must not take keyboard focus away from the client surfaces
@@ -32,65 +35,64 @@ T.AbstractButton {
     icon.width: 24
     icon.height: 24
 
-    // No ids inside: contentItem is a deferred property, and an id would force
-    // its creation to be immediate.
-    contentItem: Item {
-        Item {
-            width: 64
-            height: 32
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top: parent.top
-            anchors.topMargin: 12
+    font.family: Theme.fontFamily
+    font.pixelSize: 12
+    font.weight: Font.Medium
+    font.letterSpacing: 0.5
 
-            // Active indicator: expands from the icon's width to the full pill
-            Rectangle {
-                anchors.centerIn: parent
-                height: parent.height
-                width: control.checked ? parent.width : control.icon.width
-                radius: height / 2
-                color: control.indicatorColor
-                opacity: control.checked ? 1 : 0
+    TextMetrics {
+        id: labelMetrics
+        font: control.font
+        text: control.text
+    }
 
-                Behavior on width {
-                    NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
-                }
-                Behavior on opacity {
-                    NumberAnimation { duration: 100 }
-                }
-            }
+    // No ids inside background and contentItem: both are deferred properties,
+    // and an id would force their creation to be immediate.
+    background: Item {
+        // Selected: filled with the indicator colour
+        Rectangle {
+            anchors.fill: parent
+            radius: 8
+            color: control.indicatorColor
+            opacity: control.checked ? 1 : 0
 
-            // State layer: hover 8 %, pressed 12 % of the icon colour
-            Rectangle {
-                anchors.fill: parent
-                radius: height / 2
-                color: control.checked ? control.activeIconColor : control.inactiveColor
-                opacity: control.pressed ? 0.12 : control.hovered ? 0.08 : 0
-
-                Behavior on opacity {
-                    NumberAnimation { duration: 100 }
-                }
-            }
-
-            IconImage {
-                anchors.centerIn: parent
-                name: control.icon.name
-                source: control.icon.source
-                sourceSize.width: control.icon.width
-                sourceSize.height: control.icon.height
-                color: control.checked ? control.activeIconColor : control.inactiveColor
+            Behavior on opacity {
+                NumberAnimation { duration: 150 }
             }
         }
 
+        // State layer: hover 8 %, pressed 12 % of the content colour
+        Rectangle {
+            anchors.fill: parent
+            radius: 8
+            color: control.contentColor
+            opacity: control.pressed ? 0.12 : control.hovered ? 0.08 : 0
+
+            Behavior on opacity {
+                NumberAnimation { duration: 100 }
+            }
+        }
+    }
+
+    contentItem: Item {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: parent.top
-            anchors.topMargin: 48 // 12 top padding + 32 indicator + 4 gap
+            anchors.topMargin: 9
             text: control.text
-            font.family: "Roboto"
-            font.pixelSize: 12
-            font.weight: control.checked ? Font.Bold : Font.Medium
-            font.letterSpacing: 0.5
+            font: control.font
             color: control.checked ? control.activeLabelColor : control.inactiveColor
+        }
+
+        IconImage {
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 9
+            name: control.icon.name
+            source: control.icon.source
+            sourceSize.width: control.icon.width
+            sourceSize.height: control.icon.height
+            color: control.contentColor
         }
     }
 }
