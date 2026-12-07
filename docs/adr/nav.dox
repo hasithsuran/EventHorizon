@@ -22,5 +22,6 @@
  * \subpage md_docs_adr_0012_master_control_service_and_zeromq_ipc
  * \subpage md_docs_adr_0013_subsystem_states_not_led_colours
  * \subpage md_docs_adr_0014_virtual_ecu_firmware_and_rv32_emulator
+ * \subpage md_docs_adr_0015_simfy_dust_shadow_resolution_and_gpu_timing
  * \htmlonly</div>\endhtmlonly
  */

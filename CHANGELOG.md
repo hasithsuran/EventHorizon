@@ -50,6 +50,10 @@ Design decisions behind these changes are recorded in [docs/adr](docs/adr/README
 - compositor: Android-style (Material 3) navigation bar along the bottom of the
   window with Home, 3D World, Instrumentation, Simulation and Settings. Icons
   are placeholders from the Adwaita icon theme.
+- SimFy: CMake option `SIMFY_GPU_PROFILER` (off by default) builds in a GPU
+  profiler that logs the GPU time of each render pass (shadow depth, dust
+  shadow, terrain, rover, dust) once per second. See
+  [ADR 0015](docs/adr/0015-simfy-dust-shadow-resolution-and-gpu-timing.md).
 - SimFy: directional sun with shadow-mapped shadows — the rover shades itself
   and the ground, hills shade everything, and the dust haze casts soft moving
   shade (and darkens in the rover's shadow). `SceneView.sunAzimuth` /
@@ -82,6 +86,11 @@ Design decisions behind these changes are recorded in [docs/adr](docs/adr/README
 
 ### Changed
 
+- SimFy: the dust shadow layer is 1024² instead of 4096², so the per-frame
+  dust shadow pass fills 16× fewer texels; dust shadows on the ground are
+  slightly softer, and the shadow layers use ~70 MB of GPU memory instead of
+  ~96 MB. See
+  [ADR 0015](docs/adr/0015-simfy-dust-shadow-resolution-and-gpu-timing.md).
 - master-control-module is now only the control panel: it shows the state of
   master-control-service and sends it the switch commands, and shows
   "Service offline" while the service is not running. Start the service first

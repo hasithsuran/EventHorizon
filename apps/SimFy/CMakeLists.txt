@@ -1,5 +1,9 @@
 project(SimFy)
 
+# Off by default: compiles in GpuProfiler, which times each render pass on the
+# GPU and logs the averages once per second (see docs/architecture.md)
+option(SIMFY_GPU_PROFILER "SimFy: log the GPU time of each render pass" OFF)
+
 # Qt 6.4 is the oldest supported version (Debian 12 dev container)
 find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Concurrent OpenGL Qml Quick)
 find_package(assimp REQUIRED)
@@ -31,6 +35,7 @@ qt_add_qml_module(${PROJECT_NAME}
         include/renderer/ModelData.h        src/renderer/ModelData.cpp
         include/renderer/Shaders.h          src/renderer/Shaders.cpp
         include/renderer/DustParticles.h    src/renderer/DustParticles.cpp
+        include/renderer/GpuProfiler.h
         include/renderer/ShadowMap.h        src/renderer/ShadowMap.cpp
         include/renderer/Terrain.h          src/renderer/Terrain.cpp
         include/renderer/TerrainData.h      src/renderer/TerrainData.cpp
@@ -64,6 +69,11 @@ qt_add_resources(${PROJECT_NAME} "simfy_shaders"
 target_include_directories(${PROJECT_NAME} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
+
+if(SIMFY_GPU_PROFILER)
+    target_sources(${PROJECT_NAME} PRIVATE src/renderer/GpuProfiler.cpp)
+    target_compile_definitions(${PROJECT_NAME} PRIVATE SIMFY_GPU_PROFILER)
+endif()
 
 target_link_libraries(${PROJECT_NAME} PRIVATE
     Qt6::Core

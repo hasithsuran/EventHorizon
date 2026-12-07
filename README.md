@@ -37,6 +37,27 @@ cmake -S . -B build
 cmake --build build
 ```
 
+### SimFy GPU profiling build
+
+The CMake option `SIMFY_GPU_PROFILER` (off by default) builds SimFy with a
+GPU profiler that logs the GPU time of each render pass once per second. It
+does not choose the build type, so set `Release` as well for meaningful
+numbers:
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DSIMFY_GPU_PROFILER=ON
+cmake --build build
+./build/apps/SimFy/SimFy
+```
+
+```
+INFO     [SimFy] GPU ms/frame over 43 frames, 42.3 fps: total 0.31, shadow depth 0.00 (ran 0x), dust shadow 0.03, terrain 0.06, rover 0.01, dust 0.21
+```
+
+Both values are cached in `build/CMakeCache.txt`; reconfigure with
+`-DSIMFY_GPU_PROFILER=OFF` to build without the profiler again. See
+[apps/SimFy/docs/architecture.md](apps/SimFy/docs/architecture.md#measuring-gpu-time).
+
 ## Run
 
 ```bash
