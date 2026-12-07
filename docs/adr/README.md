@@ -21,6 +21,7 @@ that supersedes the old one.
 | [0012](0012-master-control-service-and-zeromq-ipc.md) | master-control-service, ZeroMQ between processes, launch control script | Accepted |
 | [0013](0013-subsystem-states-not-led-colours.md) | master-control-service reports subsystem states, the panel responsible for various visualizations | Accepted |
 | [0014](0014-virtual-ecu-firmware-and-rv32-emulator.md) | Virtual ECU firmware on a custom RV32 emulator written in C | Proposed, deferred |
+| [0015](0015-simfy-dust-shadow-resolution-and-gpu-timing.md) | Lower-resolution dust shadow layer and per-pass GPU timing in SimFy | Accepted (amends 0008) |
 
 To add a record, copy the newest one, take the next number, add a row
 here, and add a `\subpage` line to [nav.dox](nav.dox) so the record is

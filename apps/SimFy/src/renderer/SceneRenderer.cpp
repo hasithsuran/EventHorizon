@@ -11,6 +11,7 @@
 #include <EvH/Log.h>
 #include <SceneView.h>
 #include <renderer/DustParticles.h>
+#include <renderer/GpuProfiler.h>
 #include <renderer/Model.h>
 #include <renderer/ModelData.h>
 #include <renderer/Shaders.h>
@@ -119,6 +120,11 @@ void SceneRenderer::initializeGl()
 
     m_shadowMap = std::make_unique<ShadowMap>();
     if (!m_shadowMap->create()) m_shadowMap.reset();
+
+    if constexpr (GpuProfiler::ENABLED) {
+        m_profiler = std::make_unique<GpuProfiler>();
+        if (!m_profiler->create()) m_profiler.reset();
+    }
 }
 
 void SceneRenderer::uploadModel()
@@ -210,6 +216,7 @@ void SceneRenderer::render()
     // Draw nothing until both are ready (SceneView::status): the terrain is
     // placed relative to the model, and the model should not float in a void
     if (!m_model || !m_terrain) return;
+    if (m_profiler) m_profiler->beginFrame();
 
     updateCamera(framebufferObject()->size());
     updateSun();
@@ -237,6 +244,7 @@ void SceneRenderer::renderShadowMap()
 
     // Depth layer: the casters are static, so only when something changed
     if (!m_shadowDepthValid && m_shadowProgramsReady) {
+        const GpuProfiler::Scope timing(m_profiler.get(), GpuProfiler::Pass::ShadowDepth);
         m_shadowMap->beginOpaquePass();
 
         m_terrainShadowProgram.bind();
@@ -255,14 +263,14 @@ void SceneRenderer::renderShadowMap()
         m_model->draw(m_modelShadowProgram);
         m_modelShadowProgram.release();
 
-        m_shadowMap->end();
+        m_shadowMap->endOpaquePass();
         m_shadowDepthValid = true;
-        m_shadowDustDrawn  = false; // the opaque pass cleared the dust layer too
     }
 
     // Dust layer: puffs move, so every frame while the dust is on
     const bool dust = m_dustEnabled && m_dustShadowReady;
     if (dust || m_shadowDustDrawn) {
+        const GpuProfiler::Scope timing(m_profiler.get(), GpuProfiler::Pass::ShadowDust);
         m_shadowMap->beginDustPass();
         if (dust) {
             m_dustShadowProgram.bind();
@@ -276,7 +284,7 @@ void SceneRenderer::renderShadowMap()
             m_terrain->releaseTextures();
             m_dustShadowProgram.release();
         }
-        m_shadowMap->end();
+        m_shadowMap->endDustPass();
         m_shadowDustDrawn = dust;
     }
 }
@@ -299,6 +307,7 @@ void SceneRenderer::releaseShadows()
 void SceneRenderer::drawTerrain()
 {
     if (!m_terrain || !m_terrainProgramReady) return;
+    const GpuProfiler::Scope timing(m_profiler.get(), GpuProfiler::Pass::Terrain);
 
     m_terrainProgram.bind();
     m_terrainProgram.setUniformValue("uView", m_view);
@@ -314,6 +323,7 @@ void SceneRenderer::drawTerrain()
 void SceneRenderer::drawModel()
 {
     if (!m_modelProgramReady) return;
+    const GpuProfiler::Scope timing(m_profiler.get(), GpuProfiler::Pass::Model);
 
     const QMatrix4x4 model; // identity: node transforms are baked in at load
     m_modelProgram.bind();
@@ -332,6 +342,7 @@ void SceneRenderer::drawModel()
 void SceneRenderer::drawDust()
 {
     if (!m_dustEnabled || !m_dustProgramReady) return;
+    const GpuProfiler::Scope timing(m_profiler.get(), GpuProfiler::Pass::Dust);
 
     // Over all geometry: depth-tested so the rover and hills hide it, but not
     // written, and premultiplied-alpha blended

@@ -21,6 +21,7 @@ class Model;
 struct ModelData;
 class DustParticles;
 class ShadowMap;
+class GpuProfiler;
 struct TerrainData;
 
 /**
@@ -92,6 +93,7 @@ private:
     QOpenGLShaderProgram               m_terrainShadowProgram;
     QOpenGLShaderProgram               m_dustShadowProgram;
     std::unique_ptr<ShadowMap>         m_shadowMap; ///< null if it could not be created
+    std::unique_ptr<GpuProfiler>       m_profiler;  ///< null unless built with SIMFY_GPU_PROFILER
     bool m_shadowDepthValid = false; ///< depth layer matches the current casters and sun
     bool m_shadowDustDrawn  = false; ///< dust layer holds puffs (needs clearing when dust stops)
 
