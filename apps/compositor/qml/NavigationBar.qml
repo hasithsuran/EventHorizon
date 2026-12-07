@@ -1,9 +1,11 @@
 // Copyright (c) 2026 Don Hasitha Suran Mahawithana
 // SPDX-License-Identifier: MIT
 
-// Android-style (Material 3) navigation bar along the bottom of the
-// compositor window. The destinations sit centred in a fixed-width row;
-// `currentIndex` is the selected one (Home at start-up).
+// Floating navigation bar: a rounded panel of ribbon-style buttons
+// (NavigationBarItem: label on top, icon underneath) that main.qml places
+// centred near the bottom of the compositor window, on top of the current
+// view. It sizes itself to its buttons. `currentIndex` is the selected
+// destination (Home at start-up).
 //
 // `currentId` is the selected destination's id; main.qml shows the matching
 // view. Use `select(id)` to switch destinations from code.
@@ -36,12 +38,50 @@ Rectangle {
             currentIndex = index
     }
 
-    implicitHeight: 80
+    readonly property int padding: 6
+
+    implicitWidth: buttons.implicitWidth + 2 * padding
+    implicitHeight: buttons.implicitHeight + 2 * padding
+    radius: 12
     color: Theme.colorSurfaceContainer
+    border.width: 1
+    border.color: Theme.colorOutlineVariant
+
+    // Soft drop shadow: two translucent layers drawn under the panel (z < 0),
+    // so the bar reads as floating above the client underneath. Plain
+    // rectangles, no shader effect.
+    Rectangle {
+        z: -1
+        anchors.fill: parent
+        anchors.margins: -2
+        anchors.topMargin: 0
+        anchors.bottomMargin: -5
+        radius: bar.radius + 2
+        color: "black"
+        opacity: 0.18
+    }
+    Rectangle {
+        z: -1
+        anchors.fill: parent
+        anchors.bottomMargin: -2
+        radius: bar.radius
+        color: "black"
+        opacity: 0.3
+    }
+
+    // Swallow presses, hovers and wheel events on the panel itself (padding and
+    // gaps between buttons), so they never reach the client underneath
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.AllButtons
+        hoverEnabled: true
+        onWheel: wheel => wheel.accepted = true
+    }
 
     Row {
+        id: buttons
         anchors.centerIn: parent
-        spacing: 8
+        spacing: 4
 
         Repeater {
             model: bar.destinations
@@ -50,8 +90,6 @@ Rectangle {
                 required property var modelData
                 required property int index
 
-                // Wide enough for the longest label ("Instrumentation")
-                width: 112
                 text: modelData.label
                 icon.name: modelData.icon
                 checked: index === bar.currentIndex
@@ -59,7 +97,7 @@ Rectangle {
 
                 indicatorColor: Theme.colorSecondaryContainer
                 activeIconColor: Theme.colorOnSecondaryContainer
-                activeLabelColor: Theme.colorOnSurface
+                activeLabelColor: Theme.colorOnSecondaryContainer
                 inactiveColor: Theme.colorOnSurfaceVariant
             }
         }

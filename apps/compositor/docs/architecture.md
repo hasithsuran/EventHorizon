@@ -26,9 +26,10 @@ Simulation view:
 │ │   master-   │ │                                                │ │
 │ │   control-  │ │                    SimFy                       │ │
 │ │   module    │ │       (configured to fill the remaining area)  │ │
-│ │(full height)│ │                                                │ │
-│ └─────────────┘ └────────────────────────────────────────────────┘ │
-│        Home   3D World   Instrumentation   Simulation   Settings   │
+│ │(full height)│ │ ┌──────────────────────────────────────────┐   │ │
+│ │             │ │ │ Home 3D World Instrumentation Simulation │   │ │
+│ │             │ │ │  (icon under each label)   ... Settings  │   │ │
+│ └─────────────┘ └─┴── floating navigation bar (on top) ──────┴───┘ │
 └────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -36,7 +37,7 @@ Windows are tiled by their xdg `app_id`, which Qt sets to the executable name:
 
 | app_id | Placement |
 |--------|-----------|
-| `master-control-module` | Left column, 280 px wide, full height above the navigation bar |
+| `master-control-module` | Left column, 280 px wide, full height |
 | `SimFy` | Remaining area |
 | anything else | Floats at the top-left corner |
 
@@ -45,13 +46,22 @@ keyboard input is forwarded to whichever client is under the pointer.
 
 ### Navigation bar
 
-An Android-style navigation bar (Material 3 spec, baseline dark colour scheme)
-runs along the bottom of the window, 80 px high, with five destinations centred:
-Home, 3D World, Instrumentation, Simulation and Settings. The selected
-destination is shown with a pill-shaped indicator behind its icon; hover and
-press show a translucent state layer. The bar is drawn by the compositor
-itself, not by a client, and its buttons never take keyboard focus, so typing
-still goes to the client under the pointer.
+A floating navigation bar, styled after the command ribbons of desktop CAD
+tools, sits centred 12 px above the bottom edge of the window, on top of the
+current view: a rounded panel (Material 3 baseline dark colours, 1 px outline,
+soft drop shadow) with five near-square buttons: Home, 3D World,
+Instrumentation, Simulation and Settings. Each button shows its label on top
+and its icon underneath; it is at least 64 × 64 px and grows sideways to fit
+its label. The selected destination is filled with the secondary container
+colour; hover and press show a translucent state layer.
+
+The views fill the whole window under the bar. In the Simulation view the bar
+covers the bottom centre of the clients (SimFy keeps rendering underneath);
+the compositor's own views (Home, placeholders) stop above it. The bar is
+drawn by the compositor itself, not by a client: clicks, hovers and wheel
+events anywhere on the panel are handled by the bar and never reach the
+client underneath, and its buttons never take keyboard focus, so typing still
+goes to the client under the pointer.
 
 Each destination has an `id` (`home`, `world`, `instrumentation`,
 `simulation`, `settings`); `main.qml` shows the view matching

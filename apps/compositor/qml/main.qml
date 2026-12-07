@@ -3,16 +3,18 @@
 
 // EventHorizon compositor scene.
 //
-// A Material 3 navigation bar (NavigationBar.qml) runs along the bottom.
-// Above it, the view for the selected destination:
+// The view for the selected destination fills the window, and the
+// navigation bar (NavigationBar.qml) floats on top of it, centred near the
+// bottom edge. Views:
 //   Home       -> HomeView (new project / recent projects); shown at start-up
 //   Simulation -> the tiled client windows (below)
 //   others     -> PlaceholderView until they get real views
 //
 // In the Simulation view, client windows are tiled by their xdg app_id (Qt
 // uses the executable name):
-//   master-control-module -> left column, full height above the bar
-//   SimFy                 -> fills the remaining space
+//   master-control-module -> left column, full height
+//   SimFy                 -> fills the remaining space (the bar covers its
+//                            bottom centre)
 //   anything else         -> floats at the top-left corner
 // Tiled clients are re-configured whenever the compositor window is resized.
 //
@@ -57,15 +59,27 @@ WaylandCompositor {
             Material.theme: Material.Dark
             Material.accent: Theme.colorPrimary
 
+            // Gap between the floating navigation bar and the window's bottom edge
+            readonly property int navigationBarMargin: 12
+            // Bottom strip the bar covers; the compositor's own views keep clear of it
+            readonly property real navigationBarClearance: navigationBar.height
+                                                           + 2 * navigationBarMargin
+
             Item {
                 id: contentArea
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.bottom: navigationBar.top
+                anchors.fill: parent
+
+                // Behind the compositor's own views, which stop above the bar:
+                // the strip under them gets the same surface colour
+                Rectangle {
+                    anchors.fill: parent
+                    color: Theme.colorSurface
+                    visible: navigationBar.currentId !== "simulation"
+                }
 
                 HomeView {
                     anchors.fill: parent
+                    anchors.bottomMargin: window.navigationBarClearance
                     visible: navigationBar.currentId === "home"
                     onProjectOpened: navigationBar.select("simulation")
                 }
@@ -103,6 +117,7 @@ WaylandCompositor {
 
                 PlaceholderView {
                     anchors.fill: parent
+                    anchors.bottomMargin: window.navigationBarClearance
                     visible: navigationBar.currentId !== "home"
                              && navigationBar.currentId !== "simulation"
                     title: navigationBar.currentDestination.label
@@ -110,11 +125,12 @@ WaylandCompositor {
                 }
             }
 
+            // Above the views (declared after them); clicks on it never reach a client
             NavigationBar {
                 id: navigationBar
-                anchors.left: parent.left
-                anchors.right: parent.right
+                anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
+                anchors.bottomMargin: window.navigationBarMargin
             }
 
             Item {
